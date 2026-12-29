@@ -1,13 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HVAC Task Hub PRO</title>
   <link rel="stylesheet" href="styles.css" />
-  <!-- Official Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- SheetJS for instant browser Excel export (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -24,12 +22,13 @@
       <div class="sidebar-footer">
         <div class="user-box">
           <span id="user-label">—</span>
-          <button class="btn-logout" id="btn-logout">Logout</button>
+          <button class="btn-logout" id="btn-logout" data-i18n="logout">Logout</button>
         </div>
-        <div class="live-indicator" id="live-indicator">
-          <span class="dot"></span> Live Realtime
+        <div class="live-indicator">
+          <span class="dot"></span> <span data-i18n="live">Live Realtime</span>
         </div>
         <button class="btn-side hidden" id="btn-export-excel">⬇️ Export Excel (.xlsx)</button>
+        <button class="btn-side hidden" id="btn-print-report">🖨️ Executive PDF Report</button>
       </div>
     </aside>
 
@@ -41,31 +40,58 @@
         </div>
         <div class="topbar-actions">
           <input type="text" id="search-input" class="search-input" placeholder="Search tasks, buildings, notes..." />
-          <button class="btn-primary hidden" id="btn-new-task">+ Quick Add Task</button>
+          <div class="notif-wrap">
+            <button class="icon-pill" id="btn-notif" title="Notifications">
+              🔔 <span class="notif-count hidden" id="notif-count">0</span>
+            </button>
+            <div class="notif-dropdown hidden" id="notif-dropdown">
+              <div class="notif-head">
+                <strong data-i18n="notifications">Notifications</strong>
+                <button class="link-btn" id="btn-notif-read-all">Mark all read</button>
+              </div>
+              <div id="notif-list" class="notif-list"></div>
+            </div>
+          </div>
+          <button class="icon-pill" id="btn-lang" title="Arabic / English">AR</button>
+          <button class="icon-pill" id="btn-theme" title="Dark Mode">🌙</button>
+          <button class="btn-primary hidden" id="btn-new-task">+ Quick Add</button>
         </div>
       </header>
 
+      <!-- Global Filter Bar + Quick Chips -->
       <section class="filters-bar hidden" id="filters-bar">
-        <select id="filter-building"><option value="">All Buildings</option></select>
-        <select id="filter-assignee"><option value="">All Team</option></select>
-        <select id="filter-track">
-          <option value="">All Tracks</option>
-          <option value="Production">Production</option>
-          <option value="Review & QC">Review &amp; QC</option>
-        </select>
-        <select id="filter-status">
-          <option value="">All Statuses</option>
-          <option value="Not Started">Not Started</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Completed">Completed</option>
-          <option value="NA">NA</option>
-        </select>
-        <select id="filter-type">
-          <option value="">All Types</option>
-          <option value="daily">Daily Tasks Only</option>
-          <option value="checklist">Master Checklist Only</option>
-        </select>
-        <button class="btn-ghost" id="btn-clear-filters">Clear</button>
+        <div class="filters-row">
+          <select id="filter-project"><option value="">All Projects</option></select>
+          <select id="filter-building"><option value="">All Buildings</option></select>
+          <select id="filter-assignee"><option value="">All Team</option></select>
+          <select id="filter-status">
+            <option value="">All Statuses</option>
+            <option value="Not Started">Not Started</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Blocked">Blocked</option>
+            <option value="Ready for Review">Ready for Review</option>
+            <option value="Needs Revision">Needs Revision</option>
+            <option value="Approved">Approved</option>
+            <option value="Completed">Completed</option>
+            <option value="NA">NA</option>
+          </select>
+          <select id="filter-type">
+            <option value="">All Types</option>
+            <option value="daily">Daily</option>
+            <option value="general">General</option>
+            <option value="checklist">Checklist</option>
+          </select>
+          <button class="btn-ghost" id="btn-clear-filters">Clear</button>
+        </div>
+        <div class="chip-bar" id="quick-chips">
+          <button class="qchip" data-chip="overdue">🔴 Overdue</button>
+          <button class="qchip" data-chip="high">🔥 High Priority</button>
+          <button class="qchip" data-chip="daily">⚡ Daily</button>
+          <button class="qchip" data-chip="general">🌐 General</option>
+          <button class="qchip" data-chip="review">👀 Waiting Review</button>
+          <button class="qchip" data-chip="blocked">⛔ Blocked</button>
+          <button class="qchip" data-chip="focus">⭐ Focus Today</button>
+        </div>
       </section>
 
       <section id="view-container" class="view-container">
@@ -78,14 +104,14 @@
   <div class="modal-backdrop hidden" id="task-modal">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modal-title">Add Daily Task</h2>
+        <h2 id="modal-title">Add Task</h2>
         <button class="icon-btn" id="btn-close-modal">✕</button>
       </div>
       <form id="task-form">
         <input type="hidden" id="f-id" />
         <div class="form-group">
           <label>Task Title *</label>
-          <input type="text" id="f-title" required placeholder="e.g., تعديل دكت الدور التاني / Revise HAP load" />
+          <input type="text" id="f-title" required placeholder="e.g., تعديل دكت الدور التاني / General meeting prep" />
         </div>
         <div class="form-row">
           <div class="form-group"><label>Project</label><select id="f-project"></select></div>
@@ -96,24 +122,68 @@
           <div class="form-group"><label>Due Date</label><input type="date" id="f-due" /></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Track</label><select id="f-track"><option value="Production">Production</option><option value="Review & QC">Review &amp; QC</option></select></div>
-          <div class="form-group"><label>Status</label><select id="f-status"><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option><option value="NA">NA</option></select></div>
+          <div class="form-group"><label>Track</label><select id="f-track"><option value="Production">Production</option><option value="Review & QC">Review &amp; QC</option><option value="General">General</option></select></div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="f-status">
+              <option value="Not Started">Not Started</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Blocked">Blocked</option>
+              <option value="Ready for Review">Ready for Review</option>
+              <option value="Needs Revision">Needs Revision</option>
+              <option value="Approved">Approved</option>
+              <option value="Completed">Completed</option>
+              <option value="NA">NA</option>
+            </select>
+          </div>
         </div>
         <div class="form-row">
           <div class="form-group"><label>Phase</label><select id="f-phase"></select></div>
           <div class="form-group"><label>Priority</label><select id="f-priority"><option value="High">High</option><option value="Medium" selected>Medium</option><option value="Low">Low</option></select></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Type</label><select id="f-type"><option value="daily">⚡ Daily Task</option><option value="checklist">📋 Master Checklist</option></select></div>
+          <div class="form-group">
+            <label>Type</label>
+            <select id="f-type">
+              <option value="daily">⚡ Daily Task</option>
+              <option value="general">🌐 General (Non-Project)</option>
+              <option value="checklist">📋 Master Checklist</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Est. Hours</label><input type="number" id="f-hours" min="0" step="0.5" value="4" /></div>
         </div>
-        <div class="form-group"><label>Notes / Instructions</label><textarea id="f-notes" rows="3"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>Revision (e.g., Rev 00 / IFC)</label><input type="text" id="f-rev" placeholder="Rev 00" /></div>
+          <div class="form-group"><label>Attachment / Drawing Link</label><input type="url" id="f-url" placeholder="https://..." /></div>
+        </div>
+        <div class="form-group"><label>Blocked Reason (if Blocked)</label><input type="text" id="f-blocked" placeholder="Waiting on Arch ceiling plan..." /></div>
+        <div class="form-group"><label>Notes / Instructions</label><textarea id="f-notes" rows="2"></textarea></div>
+        <div class="form-group"><label>Reviewer / Admin Feedback</label><textarea id="f-review-notes" rows="2"></textarea></div>
         <div class="modal-footer">
           <button type="button" class="btn-danger hidden" id="btn-delete-task">Delete</button>
+          <button type="button" class="btn-ghost hidden" id="btn-open-comments">💬 Comments</button>
           <div class="spacer"></div>
           <button type="button" class="btn-ghost" id="btn-cancel-modal">Cancel</button>
           <button type="submit" class="btn-primary">Save Task</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Comments Thread Drawer/Modal -->
+  <div class="modal-backdrop hidden" id="comments-modal">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header">
+        <h2 id="comments-title">💬 Comments</h2>
+        <button class="icon-btn" id="btn-close-comments">✕</button>
+      </div>
+      <div class="comments-body">
+        <div id="comments-list" class="comments-list"></div>
+        <form id="comment-form" class="comment-form">
+          <input type="text" id="comment-input" required placeholder="Write a comment or update..." />
+          <button type="submit" class="btn-primary">Send</button>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -128,7 +198,7 @@
         </div>
       </div>
       <div class="config-warn hidden" id="config-warn">
-        ⚠️ Please paste your <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> into <code>config.js</code> first.
+        ⚠️ Please configure <code>config.js</code> first.
       </div>
       <form id="login-form">
         <div class="form-group">
