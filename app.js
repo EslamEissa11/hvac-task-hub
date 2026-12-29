@@ -9,6 +9,7 @@ let currentUser = null; // { id, name, email, role }
 let state = {
   tasks: [],
   profiles: [],
+  directory: [],
   buildings: [],
   projects: [],
   phases: [],
@@ -45,6 +46,7 @@ function statusPill(s) {
 function teamNames() {
   const set = new Set();
   state.profiles.filter((p) => p.role !== "admin").forEach((p) => set.add(p.name));
+  state.directory.filter((d) => d.role !== "admin").forEach((d) => set.add(d.name));
   state.tasks.forEach((t) => { if (t.assignee_name) set.add(t.assignee_name); });
   return Array.from(set).sort();
 }
@@ -84,19 +86,24 @@ function switchView(v) {
 }
 
 async function fetchAllData() {
-  const [tasksRes, projRes, bldRes, phRes, profRes] = await Promise.all([
+  const reqs = [
     sb.from("tasks").select("*").order("created_at", { ascending: false }),
     sb.from("projects").select("*").order("name"),
     sb.from("buildings").select("*").order("name"),
     sb.from("phases").select("*").order("sort_order"),
     sb.from("profiles").select("*").order("name"),
-  ]);
+  ];
+  if (currentUser && currentUser.role === "admin") {
+    reqs.push(sb.from("team_directory").select("*").order("name"));
+  }
+  const [tasksRes, projRes, bldRes, phRes, profRes, dirRes] = await Promise.all(reqs);
   if (tasksRes.error) throw tasksRes.error;
   state.tasks = tasksRes.data || [];
   state.projects = (projRes.data || []).map((p) => p.name);
   state.buildings = (bldRes.data || []).map((b) => b.name);
   state.phases = (phRes.data || []).map((p) => p.name);
   state.profiles = profRes.data || [];
+  state.directory = (dirRes && dirRes.data) ? dirRes.data : [];
   render();
 }
 
@@ -318,8 +325,11 @@ function renderOverview(c, tasks) {
 }
 
 function findEmailForName(name) {
-  const p = state.profiles.find((x) => x.name.toLowerCase() === String(name || "").toLowerCase());
-  return p ? p.email : "";
+  const target = String(name || "").toLowerCase();
+  const p = state.profiles.find((x) => x.name.toLowerCase() === target);
+  if (p) return p.email;
+  const d = state.directory.find((x) => x.name.toLowerCase() === target);
+  return d ? d.email : "";
 }
 
 function inlineAssignee(t) {
@@ -447,17 +457,66 @@ function renderTeam(c, tasks) {
 }
 
 function renderSettings(c) {
-  const profRows = state.profiles.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.email)}</td><td><span class="pill pill-notstarted">${esc(p.role)}</span></td></tr>`).join("");
+  const profRows = state.profiles.map((p) => `
+    <tr>
+      <td><input type="text" value="${esc(p.name)}" data-prof-name="${esc(p.id)}" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;width:100%;min-width:140px;" /></td>
+      <td style="font-size:12.5px;color:var(--text-muted);">${esc(p.email)}</td>
+      <td>
+        <select data-prof-role="${esc(p.id)}">
+          <option value="member" ${p.role === "member" ? "selected" : ""}>member</option>
+          <option value="admin" ${p.role === "admin" ? "selected" : ""}>admin</option>
+        </select>
+      </td>
+      <td><button class="btn-primary" style="padding:6px 12px;font-size:12px;" data-save-prof="${esc(p.id)}">Save</button></td>
+    </tr>`).join("");
+
+  const dirRows = state.directory.map((d) => `
+    <tr>
+      <td><strong>${esc(d.name)}</strong></td>
+      <td>${esc(d.email)}</td>
+      <td><span class="pill pill-notstarted">${esc(d.role)}</span></td>
+      <td><button class="btn-ghost" style="color:var(--danger);" data-del-dir="${esc(d.email)}">Remove</button></td>
+    </tr>`).join("");
+
   c.innerHTML = `
     <div class="panel">
-      <h3>👥 Registered Team Accounts (Supabase Auth)</h3>
+      <h3>👥 Active Team Accounts (Edit Name &amp; Role)</h3>
       <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
-        To add/invite a new engineer: create their login in <strong>Supabase → Authentication → Users</strong>, then link their row in the <strong>profiles</strong> table.
+        Edit any signed-up engineer's name or role (<code>admin</code> / <code>member</code>) directly here. Changes apply immediately.
       </div>
       <div class="table-wrap" style="box-shadow:none;">
-        <table><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>${profRows || `<tr><td colspan="3" class="empty-state">No profiles yet</td></tr>`}</tbody></table>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <tbody>${profRows || `<tr><td colspan="4" class="empty-state">No signed-up profiles yet</td></tr>`}</tbody>
+        </table>
       </div>
     </div>
+
+    <div class="panel">
+      <h3>➕ Add New Team Member (Pre-approved Directory)</h3>
+      <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+        1) Add the engineer below so their name, email &amp; role are ready and appear in task dropdowns immediately.<br/>
+        2) Create their login password once in
+        <a href="https://supabase.com/dashboard/project/hbiegykhbpsfwscbayvb/auth/users" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;">Supabase → Authentication → Users</a>
+        (check <strong>Auto Confirm User</strong>) — their profile links automatically!
+      </div>
+      <div class="table-wrap" style="box-shadow:none;margin-bottom:12px;">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <tbody>${dirRows || `<tr><td colspan="4" class="empty-state">No directory entries yet</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="inline-add">
+        <input type="text" id="new-dir-name" placeholder="Engineer name (e.g., Wael, Esraa)..." />
+        <input type="email" id="new-dir-email" placeholder="engineer@company.com" />
+        <select id="new-dir-role" style="max-width:130px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;">
+          <option value="member">member</option>
+          <option value="admin">admin</option>
+        </select>
+        <button class="btn-primary" id="btn-add-dir">+ Add Member</button>
+      </div>
+    </div>
+
     <div class="settings-grid">
       <div class="panel">
         <h3>🏢 Buildings / Zones</h3>
@@ -470,6 +529,45 @@ function renderSettings(c) {
         <div class="inline-add"><input type="text" id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div>
       </div>
     </div>`;
+
+  c.querySelectorAll("[data-save-prof]").forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.saveProf;
+      const name = c.querySelector(`[data-prof-name="${CSS.escape(id)}"]`).value.trim();
+      const role = c.querySelector(`[data-prof-role="${CSS.escape(id)}"]`).value;
+      if (!name) return showToast("⚠️ Name cannot be empty");
+      const { error } = await sb.from("profiles").update({ name, role }).eq("id", id);
+      if (error) return showToast("⚠️ " + error.message);
+      const prof = state.profiles.find((x) => x.id === id);
+      if (prof && prof.email) {
+        await sb.from("team_directory").upsert({ email: prof.email.toLowerCase(), name, role });
+      }
+      showToast("✅ Member updated!");
+      fetchAllData();
+    };
+  });
+
+  c.querySelectorAll("[data-del-dir]").forEach((btn) => {
+    btn.onclick = async () => {
+      const email = btn.dataset.delDir;
+      const { error } = await sb.from("team_directory").delete().eq("email", email);
+      if (error) return showToast("⚠️ " + error.message);
+      showToast("Removed " + email);
+      fetchAllData();
+    };
+  });
+
+  el("btn-add-dir").onclick = async () => {
+    const name = el("new-dir-name").value.trim();
+    const email = el("new-dir-email").value.trim().toLowerCase();
+    const role = el("new-dir-role").value;
+    if (!name || !email || !email.includes("@")) return showToast("⚠️ Enter valid name and email");
+    const { error } = await sb.from("team_directory").upsert({ email, name, role });
+    if (error) return showToast("⚠️ " + error.message);
+    await sb.from("tasks").update({ assignee_email: email }).eq("assignee_name", name);
+    showToast(`✅ Added ${name}! Now create their login in Supabase Auth.`);
+    fetchAllData();
+  };
 
   el("btn-add-b").onclick = async () => {
     const val = el("new-b").value.trim().toUpperCase();
