@@ -5,7 +5,7 @@ const sb = isConfigured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUP
 const TODAY = new Date().toISOString().slice(0, 10);
 
 const STATUSES = ["Not Started", "In Progress", "Blocked", "Ready for Review", "Needs Revision", "Approved", "Completed", "NA"];
-const MEMBER_STATUSES = ["Not Started", "In Progress", "Blocked", "Ready for Review", "Completed"];
+const MEMBER_STATUSES = ["Not Started", "In Progress", "Blocked", "Ready for Review"];
 const DONE_STATUSES = ["Completed", "Approved"];
 
 const HVAC_TEMPLATE_TASKS = [
@@ -471,8 +471,7 @@ function renderMemberActions(c) {
             <td><input type="number" step="0.5" min="0" value="${esc(t.actual_hours || 0)}" data-m-hrs="${t.id}" style="width:60px;" /></td>
             <td style="white-space:nowrap;">
               <button class="qact primary" data-qstat="In Progress" data-qid="${t.id}" title="Start">▶️</button>
-              <button class="qact warn" data-qstat="Ready for Review" data-qid="${t.id}" title="Send to Review">📤</button>
-              <button class="qact ok" data-qstat="Completed" data-qid="${t.id}" title="Done">✅</button>
+              <button class="qact ok" data-qstat="Ready for Review" data-qid="${t.id}" title="Mark Done (Send for Grant)">📤</button>
               <button class="qact" data-comments="${t.id}">💬</button>
             </td>
           </tr>`;
@@ -508,8 +507,7 @@ function renderMemberActions(c) {
 
         <div class="quick-btns">
           <button class="qact primary" data-qstat="In Progress" data-qid="${t.id}">▶️ Start</button>
-          <button class="qact warn" data-qstat="Ready for Review" data-qid="${t.id}">📤 Send to Review</button>
-          <button class="qact ok" data-qstat="Completed" data-qid="${t.id}">✅ Done</button>
+          <button class="qact ok" data-qstat="Ready for Review" data-qid="${t.id}">📤 Done — Request Grant</button>
           <button class="qact" data-qstat="Blocked" data-qid="${t.id}">⛔ Blocked</button>
         </div>
 
@@ -921,11 +919,11 @@ function renderDaily(c, tasks) {
 // ================= ADMIN: REVIEW QUEUE + BULK APPROVE =================
 function renderReviewQueue(c, tasks) {
   const queue = tasks.filter((t) => t.status === "Ready for Review" || t.status === "Needs Revision");
-  if (!queue.length) { c.innerHTML = `<div class="panel"><div class="empty-state">🎉 Review Queue is empty!</div></div>`; return; }
+  if (!queue.length) { c.innerHTML = `<div class="panel"><div class="empty-state">🎉 Review Queue is empty! No tasks waiting for Grant.</div></div>`; return; }
 
   c.innerHTML = `
     <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;">
-      <button class="btn-success" id="btn-bulk-approve">✅ Approve All Ready for Review (${queue.filter((t) => t.status === "Ready for Review").length})</button>
+      <button class="btn-success" id="btn-bulk-approve">✅ Grant / Close All Ready (${queue.filter((t) => t.status === "Ready for Review").length})</button>
     </div>
     ${queue.map((t) => `
       <div class="action-card ${t.status === "Needs Revision" ? "overdue" : ""}">
@@ -941,7 +939,7 @@ function renderReviewQueue(c, tasks) {
         </div>
         <div class="inline-add">
           <input type="text" id="rev-note-${t.id}" value="${esc(t.reviewer_notes || "")}" placeholder="Reviewer feedback..." />
-          <button class="btn-success" data-approve="${t.id}">✅ Approve</button>
+          <button class="btn-success" data-approve="${t.id}">✅ Grant / Close</button>
           <button class="btn-warn" data-revise="${t.id}">↩️ Request Revision</button>
         </div>
       </div>`).join("")}`;
