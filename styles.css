@@ -397,3 +397,7 @@ td select, td input[type="date"], td input[type="text"] { padding: 4px 6px; bord
 .chip-opt { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border:1px solid var(--border); border-radius:999px; font-size:12px; cursor:pointer; }
 .mom-builder-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
 .mom-builder-row input, .mom-builder-row select { padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-size:12.5px; }
+.pnote-card { border:1px solid var(--border); border-left:4px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface); }
+.pnote-pos { border-left-color:#10b981; }
+.pnote-neg { border-left-color:#ef4444; }
+.pnote-neu { border-left-color:#64748b; }
