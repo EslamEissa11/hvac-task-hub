@@ -1263,7 +1263,7 @@ function renderSettings(c) {
     </div>
 
     <div class="settings-grid">
-      <div class="panel"><h3>📁 Projects &amp; Archive</h3><div class="table-wrap" style="box-shadow:none;margin-bottom:8px;"><table><tbody>${state.projects.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td><button class="btn-ghost" data-arch="${p.id}" data-av="${!p.is_archived}">${p.is_archived ? "Restore" : "Archive"}</button></td></tr>`).join("")}</tbody></table></div><div class="inline-add"><input id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div></div>
+      <div class="panel"><h3>📁 Projects &amp; Archive</h3><div class="table-wrap" style="box-shadow:none;margin-bottom:8px;"><table><tbody>${state.projects.map((p) => `<tr><td><strong>${esc(p.name)}</strong>${p.is_archived ? ` <span class="pill pill-na" style="font-size:10px;">Archived</span>` : ""}</td><td style="display:flex;gap:6px;justify-content:flex-end;"><button class="btn-ghost" data-arch="${p.id}" data-av="${!p.is_archived}">${p.is_archived ? "Restore" : "Archive"}</button>${p.is_archived ? `<button class="btn-ghost" style="color:var(--danger);border-color:rgba(239,68,68,.35);" data-del-proj="${p.id}" data-del-pname="${esc(p.name)}">🗑️ Delete</button>` : ""}</td></tr>`).join("")}</tbody></table></div><div class="inline-add"><input id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div></div>
       <div class="panel"><h3>💬 Microsoft Teams Personal DM Webhook (Power Automate)</h3><div class="inline-add"><input id="set-wh" value="${esc(state.teamsWebhook)}" placeholder="https://prod-xx.logic.azure.com/workflows/..." /><button class="btn-primary" id="btn-save-wh">Save</button><button class="btn-ghost" id="btn-test-wh">🧪 Send Test to Me</button></div></div>
     </div>`;
 
@@ -1333,6 +1333,27 @@ function renderSettings(c) {
     showToast(`✅ Created ${source.length} tasks for ${building}!`); fetchAllData();
   };
   c.querySelectorAll("[data-arch]").forEach((b) => (b.onclick = async () => { await sb.from("projects").update({ is_archived: b.dataset.av === "true" }).eq("id", b.dataset.arch); fetchAllData(); }));
+  c.querySelectorAll("[data-del-proj]").forEach((b) => (b.onclick = async () => {
+    const pid = b.dataset.delProj;
+    const pname = b.dataset.delPname;
+    const tCount = state.tasks.filter((t) => t.project === pname).length;
+    const bCount = state.buildings.filter((x) => x.project_name === pname).length;
+    if (!confirm(`Delete archived project "${pname}" permanently?`)) return;
+    let delAll = false;
+    if (tCount > 0 || bCount > 0) {
+      delAll = confirm(`This project has ${tCount} task(s) and ${bCount} building(s).\n\nOK = Delete project + ALL its tasks, buildings & MOMs.\nCancel = Delete project name only (keep existing records).`);
+    }
+    if (delAll) {
+      await sb.from("tasks").delete().eq("project", pname);
+      await sb.from("buildings").delete().eq("project_name", pname);
+      try { await sb.from("moms").delete().eq("project_name", pname); } catch (e) {}
+    }
+    const { error } = await sb.from("projects").delete().eq("id", pid);
+    if (error) return showToast("Error: " + error.message);
+    if (activeProject === pname) { activeProject = ""; activeBuilding = ""; }
+    showToast(delAll ? `Deleted "${pname}" & all its data!` : `Deleted project "${pname}"!`);
+    fetchAllData();
+  }));
   el("btn-add-p").onclick = async () => { const v = el("new-p").value.trim(); if (!v) return; await sb.from("projects").insert({ name: v }); fetchAllData(); };
   el("btn-save-wh").onclick = async () => {
     const val = el("set-wh").value.trim();
