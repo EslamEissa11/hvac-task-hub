@@ -183,13 +183,40 @@ function findEmailForName(name) {
   return d ? d.email : "";
 }
 
-async function createNotification(recipientName, recipientEmail, title, body, taskId) {
+async function createNotification(recipientName, recipientEmail, title, body, taskId, extraTeams) {
   try {
     await sb.from("notifications").insert({
       recipient_name: recipientName || "", recipient_email: recipientEmail || "",
       title, body: body || "", task_id: taskId || null,
     });
   } catch (e) {}
+  // Also trigger personal Microsoft Teams DM via Supabase Edge Function + Power Automate
+  if (recipientEmail && recipientEmail.includes("@")) {
+    const t = taskId ? state.tasks.find((x) => x.id === taskId) : null;
+    pushTeamsEvent({
+      recipientEmail,
+      recipientName: recipientName || "",
+      event: title,
+      title: (extraTeams && extraTeams.title) || t?.title || body || title,
+      project: (extraTeams && extraTeams.project) || t?.project || "",
+      building: (extraTeams && extraTeams.building) || t?.building || "",
+      status: (extraTeams && extraTeams.status) || t?.status || "",
+      priority: (extraTeams && extraTeams.priority) || t?.priority || "Medium",
+      dueDate: (extraTeams && extraTeams.dueDate) || t?.due_date || "",
+      notes: (extraTeams && extraTeams.notes) || body || "",
+      actorName: currentUser?.name || "HVAC Task Hub",
+      url: "https://eslameissa11.github.io/hvac-task-hub/",
+    });
+  }
+}
+
+async function pushTeamsEvent(payload) {
+  try {
+    const { data } = await sb.functions.invoke("notify-teams", { body: payload });
+    return data || { sent: false };
+  } catch (e) {
+    return { sent: false, reason: String(e) };
+  }
 }
 
 // ================= DATA LOADING =================
@@ -1131,7 +1158,7 @@ function renderSettings(c) {
 
     <div class="settings-grid">
       <div class="panel"><h3>📁 Projects &amp; Archive</h3><div class="table-wrap" style="box-shadow:none;margin-bottom:8px;"><table><tbody>${state.projects.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td><button class="btn-ghost" data-arch="${p.id}" data-av="${!p.is_archived}">${p.is_archived ? "Restore" : "Archive"}</button></td></tr>`).join("")}</tbody></table></div><div class="inline-add"><input id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div></div>
-      <div class="panel"><h3>💬 Microsoft Teams Webhook</h3><div class="inline-add"><input id="set-wh" value="${esc(state.teamsWebhook)}" placeholder="https://..." /><button class="btn-primary" id="btn-save-wh">Save</button></div></div>
+      <div class="panel"><h3>💬 Microsoft Teams Personal DM Webhook (Power Automate)</h3><div class="inline-add"><input id="set-wh" value="${esc(state.teamsWebhook)}" placeholder="https://prod-xx.logic.azure.com/workflows/..." /><button class="btn-primary" id="btn-save-wh">Save</button><button class="btn-ghost" id="btn-test-wh">🧪 Send Test to Me</button></div></div>
     </div>`;
 
   el("btn-add-team").onclick = async () => {
@@ -1171,7 +1198,33 @@ function renderSettings(c) {
   };
   c.querySelectorAll("[data-arch]").forEach((b) => (b.onclick = async () => { await sb.from("projects").update({ is_archived: b.dataset.av === "true" }).eq("id", b.dataset.arch); fetchAllData(); }));
   el("btn-add-p").onclick = async () => { const v = el("new-p").value.trim(); if (!v) return; await sb.from("projects").insert({ name: v }); fetchAllData(); };
-  el("btn-save-wh").onclick = async () => { await sb.from("app_settings").upsert({ key: "teams_webhook", value: el("set-wh").value.trim() }); showToast("Webhook saved"); };
+  el("btn-save-wh").onclick = async () => {
+    const val = el("set-wh").value.trim();
+    await sb.from("app_settings").upsert({ key: "teams_webhook", value: val });
+    state.teamsWebhook = val;
+    showToast("✅ Webhook saved!");
+  };
+  el("btn-test-wh").onclick = async () => {
+    const val = el("set-wh").value.trim();
+    if (!val) return showToast("⚠️ Paste the Power Automate URL first!");
+    await sb.from("app_settings").upsert({ key: "teams_webhook", value: val });
+    state.teamsWebhook = val;
+    const res = await pushTeamsEvent({
+      recipientEmail: currentUser.email,
+      recipientName: currentUser.name,
+      event: "Test Connection ✅",
+      title: "HVAC Task Hub is connected to your Microsoft Teams!",
+      project: "General",
+      building: "TEST",
+      status: "Connected",
+      priority: "Low",
+      dueDate: TODAY,
+      notes: "Personal Teams DM notifications are working.",
+      actorName: currentUser.name,
+      url: "https://eslameissa11.github.io/hvac-task-hub/",
+    });
+    showToast(res.sent ? "✅ Test sent to your Teams!" : `⚠️ Failed: ${res.reason || res.status}`);
+  };
 }
 
 // ================= COMMENTS & MODALS =================
