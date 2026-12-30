@@ -350,6 +350,7 @@ function buildNav() {
     el("btn-print-report").classList.toggle("hidden", !isAdmin());
     nav.innerHTML = `
       <button class="nav-item active" data-view="overview">📊 Overview &amp; Radar</button>
+      <button class="nav-item" data-view="queue">🏁 Queue &amp; Timers <span class="nav-badge danger" id="badge-ext">0</span></button>
       <button class="nav-item" data-view="daily">⚡ Daily &amp; General <span class="nav-badge" id="badge-daily">0</span></button>
       <button class="nav-item" data-view="review">👀 Review Queue <span class="nav-badge danger" id="badge-review">0</span></button>
       <button class="nav-item" data-view="matrix">🧩 Phase Matrix</button>
@@ -357,6 +358,7 @@ function buildNav() {
       <button class="nav-item" data-view="table">📋 All Tasks <span class="nav-badge muted" id="badge-all">0</span></button>
       <button class="nav-item" data-view="calendar">📅 Calendar &amp; Gantt</button>
       <button class="nav-item" data-view="deliverables">📦 Deliverables</button>
+      <button class="nav-item" data-action="tv">📺 TV Standup Mode</button>
       ${isAdmin() ? `<button class="nav-item" data-view="automation">🔁 Recurring &amp; Audit</button>
       <button class="nav-item" data-view="settings">⚙️ Teams, Projects &amp; Setup</button>` : `<button class="nav-item" data-view="my-actions">✅ My Personal Tasks</button><button class="nav-item" data-view="my-password">🔑 Change Password</button>`}`;
     currentView = "overview";
@@ -370,7 +372,12 @@ function buildNav() {
       <button class="nav-item" data-view="my-password">🔑 Change Password</button>`;
     currentView = "my-actions";
   }
-  nav.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => switchView(b.dataset.view)));
+  nav.querySelectorAll(".nav-item").forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.action === "tv") { if (window.openTvMode) window.openTvMode(); return; }
+      switchView(b.dataset.view);
+    };
+  });
 }
 
 function switchView(v) {
@@ -416,6 +423,7 @@ function render() {
   el("filters-bar").classList.toggle("hidden", ["settings", "automation"].includes(currentView));
   const tasks = getFilteredAdmin();
   if (currentView === "overview") return renderOverview(c, tasks);
+  if (currentView === "queue") return window.renderQueueAndTimers ? window.renderQueueAndTimers(c, tasks) : null;
   if (currentView === "daily") return renderDaily(c, tasks);
   if (currentView === "review") return renderReviewQueue(c, tasks);
   if (currentView === "matrix") return renderMatrix(c, tasks);
@@ -1396,7 +1404,15 @@ function bindInline(c) {
 function openNew() {
   populateAdminDropdowns();
   el("modal-title").textContent = "Add Task";
-  el("f-id").value = ""; el("f-title").value = ""; el("f-due").value = TODAY;
+  el("f-id").value = ""; el("f-title").value = "";
+  const dt = new Date(); dt.setHours(17, 0, 0, 0);
+  if (el("f-due-at")) el("f-due-at").value = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  if (el("f-queue-order")) el("f-queue-order").value = 1;
+  if (el("f-depends-on")) {
+    el("f-depends-on").innerHTML = `<option value="">None (Ready Immediately)</option>` +
+      state.tasks.filter((x) => !isDone(x) && x.status !== "NA").slice(0, 120).map((x) => `<option value="${esc(x.id)}">${esc(x.building)}: ${esc(x.title)}</option>`).join("");
+    el("f-depends-on").value = "";
+  }
   el("f-status").value = "Not Started"; el("f-priority").value = "Medium";
   el("f-track").value = "Production"; el("f-type").value = "daily";
   el("f-phase").value = "Daily / General"; el("f-hours").value = 2;
@@ -1404,6 +1420,7 @@ function openNew() {
   el("f-notes").value = ""; el("f-review-notes").value = ""; el("f-private-note").value = "";
   if (activeProject) el("f-project").value = activeProject;
   if (activeBuilding) el("f-building").value = activeBuilding;
+  if (el("queue-impact-warn")) el("queue-impact-warn").classList.add("hidden");
   el("wrap-private-note").classList.toggle("hidden", !isAdmin());
   el("btn-delete-task").classList.add("hidden");
   el("btn-open-comments").classList.add("hidden");
@@ -1416,7 +1433,23 @@ function openEdit(id) {
   el("modal-title").textContent = "Edit Task";
   el("f-id").value = t.id; el("f-title").value = t.title || "";
   el("f-project").value = t.project || ""; el("f-building").value = t.building || "";
-  el("f-assignee").value = t.assignee_name || ""; el("f-due").value = t.due_date || "";
+  el("f-assignee").value = t.assignee_name || "";
+  if (el("f-due-at")) {
+    if (t.due_at) {
+      const d = new Date(t.due_at);
+      el("f-due-at").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    } else if (t.due_date) {
+      el("f-due-at").value = `${t.due_date}T17:00`;
+    } else {
+      el("f-due-at").value = "";
+    }
+  }
+  if (el("f-queue-order")) el("f-queue-order").value = t.queue_order && t.queue_order < 999 ? t.queue_order : 1;
+  if (el("f-depends-on")) {
+    el("f-depends-on").innerHTML = `<option value="">None (Ready Immediately)</option>` +
+      state.tasks.filter((x) => x.id !== id && x.status !== "NA").slice(0, 150).map((x) => `<option value="${esc(x.id)}">${esc(x.building)}: ${esc(x.title)}</option>`).join("");
+    el("f-depends-on").value = t.depends_on || "";
+  }
   el("f-track").value = t.track || "Production"; el("f-status").value = t.status || "Not Started";
   el("f-phase").value = t.phase || "Daily / General"; el("f-priority").value = t.priority || "Medium";
   el("f-type").value = t.type || "checklist"; el("f-hours").value = t.est_hours ?? 4;
@@ -1424,6 +1457,7 @@ function openEdit(id) {
   el("f-blocked").value = t.blocked_reason || ""; el("f-notes").value = t.notes || "";
   el("f-review-notes").value = t.reviewer_notes || "";
   el("f-private-note").value = state.privateNotes[id] || "";
+  if (el("queue-impact-warn")) el("queue-impact-warn").classList.add("hidden");
   el("wrap-private-note").classList.toggle("hidden", !isAdmin());
   el("btn-delete-task").classList.toggle("hidden", !isAdmin());
   el("btn-open-comments").classList.remove("hidden");
@@ -1434,11 +1468,17 @@ function openEdit(id) {
 el("task-form").onsubmit = async (e) => {
   e.preventDefault();
   const id = el("f-id").value, assignee = el("f-assignee").value, email = findEmailForName(assignee), type = el("f-type").value;
+  const dueAtRaw = el("f-due-at")?.value || "";
+  const due_at = dueAtRaw ? new Date(dueAtRaw).toISOString() : null;
+  const due_date = dueAtRaw ? dueAtRaw.slice(0, 10) : null;
+  const queue_order = Number(el("f-queue-order")?.value || 999);
+  const depends_on = el("f-depends-on")?.value || null;
   const payload = {
     title: el("f-title").value.trim(),
     project: type === "general" ? "General" : el("f-project").value,
     building: type === "general" ? "GENERAL" : el("f-building").value,
-    assignee_name: assignee, assignee_email: email, due_date: el("f-due").value || null,
+    assignee_name: assignee, assignee_email: email, due_date, due_at,
+    queue_order, depends_on,
     track: el("f-track").value, status: el("f-status").value, phase: el("f-phase").value,
     priority: el("f-priority").value, type, est_hours: Number(el("f-hours").value || 0),
     revision: el("f-rev").value.trim(), attachment_url: el("f-url").value.trim(),
