@@ -86,9 +86,11 @@ let currentUser = null;
 let state = {
   tasks: [], profiles: [], directory: [], teams: [],
   projects: [], buildings: [], phases: [],
-  notifications: [], auditLogs: [], recurring: [],
+  notifications: [], auditLogs: [], recurring: [], templates: [],
   privateNotes: {}, teamsWebhook: "",
 };
+let selectedTemplateName = "HVAC Standard";
+let lastCheckedIdx = null;
 
 let currentView = "overview";
 let activeProject = ""; // Workspace switcher
@@ -249,6 +251,7 @@ async function fetchAllData() {
     reqs.push(sb.from("recurring_rules").select("*").order("id", { ascending: false }));
     reqs.push(sb.from("app_settings").select("*").eq("key", "teams_webhook").maybeSingle());
     reqs.push(sb.from("task_private_notes").select("*"));
+    reqs.push(sb.from("task_templates").select("*").order("template_name").order("sort_order").order("id"));
   }
   const res = await Promise.all(reqs);
   state.tasks = res[0].data || [];
@@ -265,6 +268,9 @@ async function fetchAllData() {
     state.teamsWebhook = res[10]?.data?.value || "";
     state.privateNotes = {};
     (res[11]?.data || []).forEach((n) => { state.privateNotes[n.task_id] = n.note; });
+    state.templates = res[12]?.data || [];
+    const tplNames = Array.from(new Set(state.templates.map((t) => t.template_name)));
+    if (tplNames.length && !tplNames.includes(selectedTemplateName)) selectedTemplateName = tplNames[0];
   }
   updateNotifBadge();
   render();
@@ -1001,10 +1007,10 @@ function inlineStatus(t) {
 }
 
 function renderTable(c, tasks) {
-  const rows = tasks.map((t) => {
+  const rows = tasks.map((t, idx) => {
     const sch = getSchedule(t);
     return `<tr>
-      <td><input type="checkbox" class="bulk-chk" value="${t.id}" ${selectedIds.has(t.id) ? "checked" : ""} /></td>
+      <td><input type="checkbox" class="bulk-chk" data-idx="${idx}" value="${t.id}" ${selectedIds.has(t.id) ? "checked" : ""} /></td>
       <td><strong>${esc(t.building)}</strong><div style="font-size:10px;color:var(--text-muted)">${esc(t.project)}</div></td>
       <td class="task-title-cell" data-edit="${t.id}">${esc(t.title)} ${t.revision ? `<span class="pill pill-notstarted">${esc(t.revision)}</span>` : ""} ${t.attachment_url ? `<a href="${esc(t.attachment_url)}" target="_blank">📎</a>` : ""}${t.blocked_reason ? `<div style="font-size:11px;color:var(--danger)">⛔ ${esc(t.blocked_reason)}</div>` : ""}</td>
       <td>${inlineAssignee(t)}</td>
@@ -1031,8 +1037,23 @@ function renderTable(c, tasks) {
     if (e.target.checked) tasks.forEach((t) => selectedIds.add(t.id)); else selectedIds.clear();
     render();
   };
-  c.querySelectorAll(".bulk-chk").forEach((chk) => (chk.onchange = () => {
-    if (chk.checked) selectedIds.add(chk.value); else selectedIds.delete(chk.value);
+  c.querySelectorAll(".bulk-chk").forEach((chk) => (chk.onclick = (e) => {
+    const idx = Number(chk.dataset.idx);
+    const shouldCheck = chk.checked;
+    if (e.shiftKey && lastCheckedIdx !== null && lastCheckedIdx !== idx) {
+      const start = Math.min(lastCheckedIdx, idx);
+      const end = Math.max(lastCheckedIdx, idx);
+      for (let i = start; i <= end; i++) {
+        if (tasks[i]) {
+          if (shouldCheck) selectedIds.add(tasks[i].id);
+          else selectedIds.delete(tasks[i].id);
+        }
+      }
+    } else {
+      if (shouldCheck) selectedIds.add(chk.value);
+      else selectedIds.delete(chk.value);
+    }
+    lastCheckedIdx = idx;
     render();
   }));
   el("btn-bulk-clear").onclick = () => { selectedIds.clear(); render(); };
@@ -1190,8 +1211,47 @@ function renderSettings(c) {
     </div>
 
     <div class="panel">
-      <h3><span>🏗️ Generate Building from 71-Task HVAC Template</span><label style="font-size:12px;font-weight:500;"><input type="checkbox" id="chk-arch" ${showArchived ? "checked" : ""} /> Show Archived</label></h3>
-      <div class="inline-add"><select id="tpl-proj">${state.projects.filter((p) => !p.is_archived).map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</select><input id="tpl-bld" placeholder="New Building Name..." /><button class="btn-primary" id="btn-gen-tpl">⚡ Create 71 Tasks</button></div>
+      <h3>
+        <span>🏗️ Templates Manager &amp; Generate Building</span>
+        <label style="font-size:12px;font-weight:500;"><input type="checkbox" id="chk-arch" ${showArchived ? "checked" : ""} /> Show Archived</label>
+      </h3>
+      <div class="inline-add" style="margin-bottom:10px;">
+        <select id="tpl-select" style="max-width:220px;">
+          ${Array.from(new Set(state.templates.map((t) => t.template_name))).map((tn) => `<option value="${esc(tn)}" ${tn === selectedTemplateName ? "selected" : ""}>${esc(tn)} (${state.templates.filter((x) => x.template_name === tn).length})</option>`).join("") || `<option value="HVAC Standard">HVAC Standard (0)</option>`}
+        </select>
+        <input id="new-tpl-name" placeholder="New template name (e.g., Plumbing)..." />
+        <button class="btn-ghost" id="btn-create-tpl">+ New Template</button>
+      </div>
+      <div class="inline-add" style="margin-bottom:10px;">
+        <select id="tpl-proj">${state.projects.filter((p) => !p.is_archived).map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</select>
+        <input id="tpl-bld" placeholder="New Building Name (e.g., TOWER A)..." />
+        <button class="btn-primary" id="btn-gen-tpl">⚡ Generate from Template</button>
+      </div>
+      <details style="margin-top:8px;">
+        <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--primary);">✏️ Edit items inside "${esc(selectedTemplateName)}" (${state.templates.filter((x) => x.template_name === selectedTemplateName).length} tasks)</summary>
+        <div class="table-wrap" style="box-shadow:none;max-height:260px;margin-top:8px;">
+          <table>
+            <thead><tr><th>#</th><th>Track</th><th>Phase</th><th>Task Title</th><th>Hrs</th><th></th></tr></thead>
+            <tbody>${state.templates.filter((x) => x.template_name === selectedTemplateName).map((it, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td style="font-size:11px;">${esc(it.track)}</td>
+                <td style="font-size:11px;">${esc(it.phase)}</td>
+                <td>${esc(it.title)}</td>
+                <td>${esc(it.est_hours || 4)}h</td>
+                <td><button class="link-btn" style="color:var(--danger);" data-del-tpl="${it.id}">✕</button></td>
+              </tr>`).join("") || `<tr><td colspan="6" class="empty-state">No tasks in this template yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div class="inline-add" style="margin-top:8px;">
+          <input id="tpl-item-title" placeholder="New task title..." style="flex:2;" />
+          <select id="tpl-item-track" style="max-width:130px;"><option value="Production">Production</option><option value="Review & QC">Review &amp; QC</option></select>
+          <select id="tpl-item-phase" style="max-width:200px;">${state.phases.map((ph) => `<option value="${esc(ph)}">${esc(ph)}</option>`).join("")}<option value="Daily / General">Daily / General</option></select>
+          <input id="tpl-item-hrs" type="number" min="0" step="0.5" value="4" style="max-width:75px;" />
+          <button class="btn-primary" id="btn-add-tpl-item">+ Add</button>
+        </div>
+      </details>
     </div>
 
     <div class="settings-grid">
@@ -1229,12 +1289,40 @@ function renderSettings(c) {
   };
   c.querySelectorAll("[data-del-dir]").forEach((b) => (b.onclick = async () => { await sb.from("team_directory").delete().eq("email", b.dataset.delDir); fetchAllData(); }));
   el("chk-arch").onchange = (e) => { showArchived = e.target.checked; render(); };
+  el("tpl-select").onchange = (e) => { selectedTemplateName = e.target.value; render(); };
+  el("btn-create-tpl").onclick = async () => {
+    const tn = el("new-tpl-name").value.trim();
+    if (!tn) return showToast("⚠️ Enter template name");
+    await sb.from("task_templates").insert({ template_name: tn, sort_order: 1, track: "Production", phase: "Daily / General", title: "Kickoff Meeting & Scope Review", est_hours: 2 });
+    selectedTemplateName = tn;
+    showToast(`✅ Created template "${tn}"!`);
+    fetchAllData();
+  };
+  el("btn-add-tpl-item").onclick = async () => {
+    const title = el("tpl-item-title").value.trim();
+    if (!title) return;
+    const currentCount = state.templates.filter((x) => x.template_name === selectedTemplateName).length;
+    await sb.from("task_templates").insert({
+      template_name: selectedTemplateName, sort_order: currentCount + 1,
+      track: el("tpl-item-track").value, phase: el("tpl-item-phase").value,
+      title, est_hours: Number(el("tpl-item-hrs").value || 4),
+    });
+    showToast("✅ Added to template!");
+    fetchAllData();
+  };
+  c.querySelectorAll("[data-del-tpl]").forEach((b) => (b.onclick = async () => {
+    await sb.from("task_templates").delete().eq("id", b.dataset.delTpl);
+    showToast("Removed from template");
+    fetchAllData();
+  }));
   el("btn-gen-tpl").onclick = async () => {
-    const project = el("tpl-proj").value, building = el("tpl-bld").value.trim().toUpperCase(); if (!building) return;
+    const project = el("tpl-proj").value, building = el("tpl-bld").value.trim().toUpperCase(); if (!building) return showToast("⚠️ Enter building name");
+    const items = state.templates.filter((x) => x.template_name === selectedTemplateName);
+    const source = items.length ? items.map((x) => [x.track, x.phase, x.title, x.est_hours || 4]) : HVAC_TEMPLATE_TASKS.map((x) => [x[0], x[1], x[2], 4]);
     await sb.from("buildings").upsert({ name: building, project_name: project }, { onConflict: "name" });
     const stamp = Date.now();
-    await sb.from("tasks").insert(HVAC_TEMPLATE_TASKS.map((it, i) => ({ id: `tpl-${building.replace(/\W+/g, "")}-${stamp}-${i + 1}`, task_no: i + 1, project, building, track: it[0], phase: it[1], title: it[2], status: "Not Started", priority: "Medium", est_hours: 4, type: "checklist" })));
-    showToast(`✅ Created 71 tasks for ${building}!`); fetchAllData();
+    await sb.from("tasks").insert(source.map((it, i) => ({ id: `tpl-${building.replace(/\W+/g, "")}-${stamp}-${i + 1}`, task_no: i + 1, project, building, track: it[0], phase: it[1], title: it[2], status: "Not Started", priority: "Medium", est_hours: Number(it[3] || 4), type: "checklist" })));
+    showToast(`✅ Created ${source.length} tasks for ${building}!`); fetchAllData();
   };
   c.querySelectorAll("[data-arch]").forEach((b) => (b.onclick = async () => { await sb.from("projects").update({ is_archived: b.dataset.av === "true" }).eq("id", b.dataset.arch); fetchAllData(); }));
   el("btn-add-p").onclick = async () => { const v = el("new-p").value.trim(); if (!v) return; await sb.from("projects").insert({ name: v }); fetchAllData(); };
