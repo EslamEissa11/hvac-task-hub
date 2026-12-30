@@ -947,19 +947,27 @@ function renderReviewQueue(c, tasks) {
       </div>`).join("")}`;
 
   el("btn-bulk-approve").onclick = async () => {
-    const ids = queue.filter((t) => t.status === "Ready for Review").map((t) => t.id);
+    const ready = queue.filter((t) => t.status === "Ready for Review");
+    const ids = ready.map((t) => t.id);
     if (!ids.length) return;
     await sb.from("tasks").update({ status: "Approved" }).in("id", ids);
+    for (const t of ready) {
+      if (t.assignee_name) await createNotification(t.assignee_name, t.assignee_email, "Task Approved ✅", t.title, t.id, { ...t, status: "Approved" });
+    }
     showToast(`✅ Approved ${ids.length} tasks!`);
   };
   c.querySelectorAll("[data-approve]").forEach((btn) => (btn.onclick = async () => {
     const id = btn.dataset.approve, note = el("rev-note-" + id).value.trim();
     await sb.from("tasks").update({ status: "Approved", reviewer_notes: note }).eq("id", id);
+    const t = state.tasks.find((x) => x.id === id);
+    if (t?.assignee_name) await createNotification(t.assignee_name, t.assignee_email, "Task Approved ✅", `${t.title}${note ? " — " + note : ""}`, id, { ...t, status: "Approved", notes: note });
     showToast("✅ Approved!");
   }));
   c.querySelectorAll("[data-revise]").forEach((btn) => (btn.onclick = async () => {
     const id = btn.dataset.revise, note = el("rev-note-" + id).value.trim();
     await sb.from("tasks").update({ status: "Needs Revision", reviewer_notes: note }).eq("id", id);
+    const t = state.tasks.find((x) => x.id === id);
+    if (t?.assignee_name) await createNotification(t.assignee_name, t.assignee_email, "Revision Requested ↩️", `${t.title}${note ? " — " + note : ""}`, id, { ...t, status: "Needs Revision", notes: note });
     showToast("Returned for revision");
   }));
 }
@@ -1265,7 +1273,15 @@ function bindInline(c) {
   c.querySelectorAll("[data-edit]").forEach((n) => (n.onclick = () => openEdit(n.dataset.edit)));
   c.querySelectorAll("[data-comments]").forEach((n) => (n.onclick = () => openComments(n.dataset.comments)));
   c.querySelectorAll("[data-is]").forEach((s) => (s.onchange = async () => { await sb.from("tasks").update({ status: s.value }).eq("id", s.dataset.is); showToast("Status updated"); }));
-  c.querySelectorAll("[data-ia]").forEach((s) => (s.onchange = async () => { await sb.from("tasks").update({ assignee_name: s.value, assignee_email: findEmailForName(s.value) }).eq("id", s.dataset.ia); showToast("Assignee updated"); }));
+  c.querySelectorAll("[data-ia]").forEach((s) => (s.onchange = async () => {
+    const id = s.dataset.ia, assignee = s.value, email = findEmailForName(assignee);
+    await sb.from("tasks").update({ assignee_name: assignee, assignee_email: email }).eq("id", id);
+    if (assignee) {
+      const t = state.tasks.find((x) => x.id === id);
+      await createNotification(assignee, email, "Task Assigned to You", t ? t.title : "", id, { ...(t || {}), assignee_name: assignee });
+    }
+    showToast("Assignee updated & notified!");
+  }));
   c.querySelectorAll("input[data-id]").forEach((i) => (i.onchange = async () => { await sb.from("tasks").update({ due_date: i.value || null }).eq("id", i.dataset.id); showToast("Deadline updated"); }));
 }
 
@@ -1324,12 +1340,19 @@ el("task-form").onsubmit = async (e) => {
   el("task-modal").classList.add("hidden");
   let taskId = id;
   if (id) {
+    const prev = state.tasks.find((x) => x.id === id);
     const { error } = await sb.from("tasks").update(payload).eq("id", id);
     if (error) return showToast("⚠️ " + error.message);
+    if (assignee && (!prev || prev.assignee_name !== assignee)) {
+      await createNotification(assignee, email, "Task Assigned to You", `${payload.title} (${payload.building})`, taskId, { ...payload, dueDate: payload.due_date || "" });
+    }
   } else {
     taskId = "d-" + Date.now();
     const { error } = await sb.from("tasks").insert({ id: taskId, ...payload });
     if (error) return showToast("⚠️ " + error.message);
+    if (assignee) {
+      await createNotification(assignee, email, "New Task Assigned", `${payload.title} (${payload.building})`, taskId, { ...payload, dueDate: payload.due_date || "" });
+    }
   }
   if (isAdmin()) {
     const pnote = el("f-private-note").value.trim();
