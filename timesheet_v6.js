@@ -86,7 +86,7 @@ function v6MonthDates(monthStr) {
 function v6ComputeMonthlyEngineer(engName, monthStr) {
   const dates = v6MonthDates(monthStr);
   let totalLogged = 0, totalRequired = 0, grossOt1 = 0, totalDeficit = 0, ot2 = 0;
-  let annualUsed = 0, sickUsed = 0;
+  let annualUsed = 0, sickUsed = 0, idleHours = 0, taskHours = 0;
 
   dates.forEach((ds) => {
     const day = v6ComputeDay(engName, ds);
@@ -96,6 +96,13 @@ function v6ComputeMonthlyEngineer(engName, monthStr) {
     totalDeficit += day.deficit;
     ot2 += day.ot2;
   });
+
+  v6State.entries
+    .filter((e) => e.engineer_name === engName && String(e.log_date || "").startsWith(monthStr))
+    .forEach((e) => {
+      if (e.entry_type === "idle") idleHours += Number(e.hours || 0);
+      else taskHours += Number(e.hours || 0);
+    });
 
   v6State.leaves
     .filter((l) => l.engineer_name === engName && l.status === "Approved" && String(l.leave_date || "").startsWith(monthStr))
@@ -111,6 +118,8 @@ function v6ComputeMonthlyEngineer(engName, monthStr) {
   return {
     name: engName,
     totalLogged: Number(totalLogged.toFixed(2)),
+    taskHours: Number(taskHours.toFixed(2)),
+    idleHours: Number(idleHours.toFixed(2)),
     totalRequired: Number(totalRequired.toFixed(2)),
     grossOt1: Number(grossOt1.toFixed(2)),
     totalDeficit: Number(totalDeficit.toFixed(2)),
@@ -183,13 +192,20 @@ function v6RenderLog(body) {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
             ${[0.5, 1, 2, 4.5, 9].map((h) => `<button type="button" class="qchip" data-vh="${h}">${h}h</button>`).join("")}
           </div>
-          <div class="form-group"><label>Task (auto-selects Project)</label>
+          <div class="form-group"><label>Entry Type *</label>
+            <select id="vl-type">
+              <option value="task">📌 Project / Task Work</option>
+              <option value="general">🏢 General / Internal Work</option>
+              <option value="idle">⏳ Idle / Unassigned Time (Present in Office)</option>
+            </select>
+          </div>
+          <div class="form-group" id="vl-task-wrap"><label>Task (auto-selects Project)</label>
             <select id="vl-task">
               <option value="">— General / Non-Task Work —</option>
               ${myTasks.map((t) => `<option value="${esc(t.id)}" data-proj="${esc(t.project || "General")}" data-bldg="${esc(t.building || "")}">${esc(t.project)} / ${esc(t.building)} — ${esc(t.title)}</option>`).join("")}
             </select>
           </div>
-          <div class="form-group"><label>Project *</label>
+          <div class="form-group" id="vl-proj-wrap"><label>Project *</label>
             <select id="vl-proj">${projOpts.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}</select>
           </div>
           <div class="form-group"><label>Note (Optional)</label><input type="text" id="vl-note" placeholder="What was completed..." /></div>
@@ -203,8 +219,8 @@ function v6RenderLog(body) {
           ${myEntries.map((e) => `
             <div class="mtg-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <div>
-                <strong>${esc(e.project_name)}</strong>${e.building_name ? ` / ${esc(e.building_name)}` : ""} — <strong>${e.hours}h</strong>
-                <div style="font-size:12px;color:var(--text-muted);">${esc(e.task_title || e.note || "General work")}</div>
+                ${e.entry_type === "idle" ? `<span class="timer-badge timer-warn">⏳ IDLE</span> ` : (e.entry_type === "general" ? `<span class="timer-badge timer-paused">🏢 GENERAL</span> ` : "")}<strong>${esc(e.project_name)}</strong>${e.building_name ? ` / ${esc(e.building_name)}` : ""} — <strong>${e.hours}h</strong>
+                <div style="font-size:12px;color:var(--text-muted);">${esc(e.task_title || e.note || (e.entry_type === "idle" ? "Present in office (unassigned)" : "General work"))}</div>
               </div>
               <button class="qact" style="color:var(--danger)" data-del-ts="${e.id}">🗑️</button>
             </div>`).join("") || `<div class="empty-state">No hours logged for ${ds} yet.</div>`}
@@ -215,22 +231,31 @@ function v6RenderLog(body) {
 
   el("vl-date").onchange = () => { v6State.selectedDate = el("vl-date").value; v6RenderLog(body); };
   body.querySelectorAll("[data-vh]").forEach((b) => (b.onclick = () => { el("vl-hrs").value = b.dataset.vh; }));
+  el("vl-type").onchange = () => {
+    const isIdle = el("vl-type").value === "idle";
+    const isGen = el("vl-type").value === "general";
+    el("vl-task-wrap").style.display = (isIdle || isGen) ? "none" : "";
+    el("vl-proj-wrap").style.display = isIdle ? "none" : "";
+    if (isIdle || isGen) el("vl-proj").value = "General";
+  };
   el("vl-task").onchange = () => {
     const opt = el("vl-task").selectedOptions[0];
     if (opt && opt.dataset.proj) el("vl-proj").value = opt.dataset.proj;
   };
   el("v6-log-form").onsubmit = async (e) => {
     e.preventDefault();
+    const etype = el("vl-type").value;
     const opt = el("vl-task").selectedOptions[0];
     const { error } = await sb.from("timesheet_entries").insert({
       user_id: currentUser.id,
       engineer_name: currentUser.name,
       log_date: el("vl-date").value,
+      entry_type: etype,
       hours: Number(el("vl-hrs").value),
-      task_id: el("vl-task").value || null,
-      task_title: el("vl-task").value ? opt.textContent.split("—").slice(1).join("—").trim() : "",
-      project_name: el("vl-proj").value,
-      building_name: opt?.dataset?.bldg || "",
+      task_id: (etype === "task" && el("vl-task").value) ? el("vl-task").value : null,
+      task_title: (etype === "task" && el("vl-task").value) ? opt.textContent.split("—").slice(1).join("—").trim() : "",
+      project_name: etype === "idle" ? "Idle / Unassigned" : el("vl-proj").value,
+      building_name: (etype === "task" && opt?.dataset?.bldg) ? opt.dataset.bldg : "",
       note: el("vl-note").value.trim(),
     });
     if (error) return showToast("Error: " + error.message);
@@ -339,14 +364,16 @@ function v6RenderSummary(body) {
         <table class="data-table">
           <thead>
             <tr>
-              <th>Engineer</th><th>Logged</th><th>Required</th><th>Gross OT1</th><th>Deficit</th>
+              <th>Engineer</th><th>Logged</th><th>Idle Hrs</th><th>Required</th><th>Gross OT1</th><th>Deficit</th>
               <th>Net OT1</th><th>Hours Deficit</th><th>OT2 (Wknd/Hol)</th><th>Annual / Sick</th>
             </tr>
           </thead>
           <tbody>
             ${rows.map((r) => `<tr>
               <td><strong>${esc(r.name)}</strong></td>
-              <td>${r.totalLogged}h</td><td>${r.totalRequired}h</td>
+              <td>${r.totalLogged}h</td>
+              <td>${r.idleHours > 0 ? `<span class="timer-badge timer-warn">${r.idleHours}h</span>` : "0h"}</td>
+              <td>${r.totalRequired}h</td>
               <td>+${r.grossOt1}h</td><td>-${r.totalDeficit}h</td>
               <td><span class="timer-badge timer-ok">+${r.netOt1}h</span></td>
               <td><span class="timer-badge ${r.remainingDeficit > 0 ? "timer-late" : "timer-paused"}">${r.remainingDeficit > 0 ? `-${r.remainingDeficit}h` : "0h"}</span></td>
@@ -359,8 +386,8 @@ function v6RenderSummary(body) {
     </div>
   `;
   el("v6-sum-csv").onclick = () => {
-    const hdr = "Engineer,Month,LoggedHours,RequiredHours,GrossOT1,TotalDeficit,NetOT1,RemainingDeficit,OT2,AnnualDays,SickDays\n";
-    const data = rows.map((r) => [`"${r.name}"`, v6State.month, r.totalLogged, r.totalRequired, r.grossOt1, r.totalDeficit, r.netOt1, r.remainingDeficit, r.ot2, r.annualUsed, r.sickUsed].join(",")).join("\n");
+    const hdr = "Engineer,Month,LoggedHours,WorkHours,IdleHours,RequiredHours,GrossOT1,TotalDeficit,NetOT1,RemainingDeficit,OT2,AnnualDays,SickDays\n";
+    const data = rows.map((r) => [`"${r.name}"`, v6State.month, r.totalLogged, r.taskHours, r.idleHours, r.totalRequired, r.grossOt1, r.totalDeficit, r.netOt1, r.remainingDeficit, r.ot2, r.annualUsed, r.sickUsed].join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([hdr + data], { type: "text/csv;charset=utf-8;" }));
     a.download = `HVAC_Timesheet_${v6State.month}.csv`; a.click();
