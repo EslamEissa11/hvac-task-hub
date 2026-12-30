@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HVAC Task Hub PRO — الدليل التدريبي التفاعلي</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #111a2e;
+      --surface2: #17233d;
+      --border: rgba(148,163,184,.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #172554, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15,23,42,.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      display: grid; place-items: center; font-weight: 900; font-size: 16px;
+    }
+    .role-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .role-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .2s;
+      font-size: 13px;
+    }
+    .role-btn:hover { border-color: var(--primary); }
+    .role-btn.active { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 20px rgba(59,130,246,.35); }
+    .role-btn.lead.active { background: var(--purple); border-color: var(--purple); box-shadow: 0 0 20px rgba(139,92,246,.35); }
+    .role-btn.member.active { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 20px rgba(16,185,129,.35); }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 18px 40px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .progress-rail {
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width .35s ease;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px;
+      min-height: 410px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.35);
+      animation: fadeUp .32s ease;
+    }
+    @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(59,130,246,.16);
+      color: #93c5fd;
+      border: 1px solid rgba(59,130,246,.3);
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.35; }
+    .lead-text { color: #cbd5e1; font-size: 15px; line-height: 1.75; margin-bottom: 16px; }
+    .steps { display: flex; flex-direction: column; gap: 10px; }
+    .step {
+      display: flex; gap: 10px; align-items: flex-start;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .step-num {
+      min-width: 26px; height: 26px; border-radius: 8px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center;
+      font-size: 12px; font-weight: 800;
+    }
+    .tip {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #fde68a;
+      background: rgba(245,158,11,.1);
+      border: 1px solid rgba(245,158,11,.3);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .mockup {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .mock-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .mock-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .mock-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; margin-inline-end: 4px;
+    }
+    .p-blue { background: rgba(59,130,246,.2); color: #93c5fd; }
+    .p-green { background: rgba(16,185,129,.2); color: #6ee7b7; }
+    .p-warn { background: rgba(245,158,11,.2); color: #fcd34d; }
+    .p-red { background: rgba(239,68,68,.2); color: #fca5a5; }
+    .p-purple { background: rgba(139,92,246,.2); color: #c4b5fd; }
+    .mock-btn {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+    .ctrl-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .dot {
+      width: 10px; height: 10px; border-radius: 999px;
+      background: var(--surface2); border: 1px solid var(--border);
+      cursor: pointer; transition: .2s;
+    }
+    .dot.active { width: 26px; background: var(--primary); border-color: var(--primary); }
+    .script-box {
+      background: rgba(15,23,42,.7);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.75;
+    }
+    .hidden { display: none !important; }
+    .open-site {
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">HV</div>
+      <div>
+        <div style="font-weight:800;font-size:15px;">HVAC Task Hub PRO — الدليل التفاعلي</div>
+        <a class="open-site" href="https://eslameissa11.github.io/hvac-task-hub/" target="_blank">🔗 فتح الموقع المباشر</a>
+      </div>
+    </div>
+    <div class="role-tabs">
+      <button class="role-btn admin active" data-role="admin">👑 دليل الـ Admin</button>
+      <button class="role-btn lead" data-role="lead">🧭 دليل الـ Lead</button>
+      <button class="role-btn member" data-role="member">👷 دليل الـ Member</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="progress-rail"><div class="progress-fill" id="progress-fill"></div></div>
+    <section class="stage" id="stage"></section>
+    <div class="dots" id="dots"></div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <button class="btn" id="btn-prev">⬅️ السابق</button>
+        <button class="btn primary" id="btn-next">التالي ➡️</button>
+        <button class="btn" id="btn-play">▶ تشغيل تلقائي (للتسجيل)</button>
+      </div>
+      <div class="ctrl-group">
+        <span id="counter" style="font-size:13px;color:var(--muted);font-weight:700;">1 / 1</span>
+        <button class="btn" id="btn-script">🎙️ إخفاء/إظهار نص الشرح</button>
+      </div>
+    </div>
+
+    <div class="script-box" id="script-box"></div>
+  </main>
+
+  <script>
+    const DECKS = {
+      admin: [
+        {
+          badge: "👑 Admin · شريحة 1",
+          title: "تسجيل الدخول ونظرة عامة على لوحة الإدارة",
+          lead: "الـ Admin هو المتحكم الكامل في كل المشاريع، التيمات، الاعتمادات، التقييمات السرية، وإشعارات Microsoft Teams.",
+          steps: [
+            "ادخل على رابط الموقع وسجّل بإيميل الـ Admin.",
+            "من الشريط العلوي (Workspace Switcher) اختار المشروع والمبنى لفصل الداتا فورًا.",
+            "افتح Overview & Radar لمراجعة المتأخر، المحجوز (Blocked)، والجاهز للمراجعة."
+          ],
+          tip: "💡 تقدر تسجّل الشرح ده فيديو مباشرة بـ Win + Shift + R مع تفعيل زر التشغيل التلقائي.",
+          voice: "أهلاً بيك في دليل الـ Admin لنظام HVAC Task Hub PRO. أول ما بتسجل دخول، بتشوف كل المشاريع والمباني مفصولة في أزرار فوق، ولوحة Overview بتوريك فورًا التاسكات المتأخرة واللي محتاجة تدخل منك.",
+          mockTitle: "Admin Console — Overview",
+          mockHtml: `
+            <div><span class="mock-pill p-blue">Project: Master HVAC</span><span class="mock-pill p-purple">Building: OFFICE</span></div>
+            <div class="mock-card">🔴 Overdue: <strong>4</strong> &nbsp;|&nbsp; 👀 Ready for Review: <strong>6</strong> &nbsp;|&nbsp; ⛔ Blocked: <strong>2</strong></div>
+            <div class="mock-card">✅ لوحة كاملة بصلاحية <strong>Admin</strong> لكل التيمات والمشاريع</div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 2",
+          title: "إضافة تاسك جديدة + ترتيب الطابور + الاعتمادية (SLA)",
+          lead: "كل تاسك تقدر ترتبها بالأولوية (#1, #2, #3)، تربطها بتاسك قبلها، وتحدد لها وقت تسليم دقيق بتايمر لايف.",
+          steps: [
+            "اضغط + Quick Add أعلى اليمين.",
+            "حدد المشروع، المبنى، المهندس، واختار زرار SLA سريع (+4h / Today 5 PM / Tomorrow).",
+            "حط رقم Queue Order (مثلاً 1) ولو فيه اعتمادية اختار Depends On عشان تقفل لحد ما اللي قبلها تاخد Approved."
+          ],
+          tip: "📨 أول ما تضغط Save بيوصل للمهندس إشعار فوري على Microsoft Teams بزر يفتح التاسك مباشرة!",
+          voice: "عشان تبعت تاسك جديدة، اضغط Quick Add، اختار المهندس ووقت التسليم بأزرار الـ SLA الجاهزة، وحط ترتيبها في الطابور. أول ما تحفظ، هيروح للمهندس رسالة على Teams فيها تفاصيل التاسك وزرار دخول مباشر.",
+          mockTitle: "Quick Add Task + SLA + Teams DM",
+          mockHtml: `
+            <div class="mock-card"><strong>HAP Thermal Load Calculation</strong><br/><span class="mock-pill p-warn">Queue #1</span><span class="mock-pill p-blue">SLA: Today 5 PM</span><span class="mock-pill p-purple">Depends On: None</span></div>
+            <div class="mock-card">💬 <strong>Teams Card Sent:</strong><br/>Adaptive Card + <span class="mock-btn">Open Task Directly</span></div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 3",
+          title: "إدارة المراجعة والاعتماد (Grant / Needs Revision)",
+          lead: "المهندس مش يقدر يقفل التاسك لوحده — آخر حالة عنده Ready for Review، والإغلاق النهائي (Approved) من عندك.",
+          steps: [
+            "افتح Review Queue من القائمة الجانبية.",
+            "راجع الشغل والملاحظات واللينك المرفق.",
+            "اضغط Approve لإغلاق التاسك رسميًا (وفتح أي تاسك معتمدة عليها تلقائيًا) أو Needs Revision مع سبب التعديل."
+          ],
+          tip: "🔒 القفل ده محمي داخل قاعدة البيانات (DB Trigger) فمفيش حد يقدر يتجاوزه.",
+          voice: "لما المهندس يخلص شغله، بيحول التاسك لـ Ready for Review. من صفحة Review Queue، بتراجع وتسلم Grant وتضغط Approve. ساعتها بس التاسك بتتقفل وأي تاسك تانية مستنياها بتتفتح تلقائيًا.",
+          mockTitle: "QC Review Queue (Grant Lock)",
+          mockHtml: `
+            <div class="mock-card"><strong>AHU Duct Sizing — Floor 2</strong><br/>Status: <span class="mock-pill p-warn">Ready for Review</span><br/><span class="mock-btn" style="background:#10b981;">✅ Approve (Grant)</span> <span class="mock-btn" style="background:#ef4444;">↩ Needs Revision</span></div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 4",
+          title: "التحديد الجماعي (Shift + Click) وصفحة Queue & TV Mode",
+          lead: "عدّل عشرات التاسكات مرة واحدة، وراقب طابور الشغل كله في اجتماع الصباح.",
+          steps: [
+            "في All Tasks، حدد أول تاسك واضغط Shift مع آخر تاسك لتحديد الكل بينهم وتغيير المسؤول أو الحالة دفعة واحدة.",
+            "افتح Queue & Timers لمتابعة طلبات التمديد (Extensions)، تنبيهات الاختناق، والـ Baton Chain.",
+            "شغّل 📺 TV Standup Mode لعرض أهم 4 تاسكات لكل مهندس لايف أثناء الاجتماع."
+          ],
+          tip: "⚡ التايمر بيقف تلقائيًا لو التاسك Blocked عشان التقييم يفضل عادل.",
+          voice: "لتوفير وقتك، استخدم Shift مع الماوس في All Tasks لتحديد مجموعة تاسكات دفعة واحدة. وفي اجتماعات التيم الصباحية، افتح وضع TV Standup Mode هيعرضلك كل مهندس شغال في إيه والوقت الباقي على شاشة كاملة.",
+          mockTitle: "TV Standup Mode — Live Queue",
+          mockHtml: `
+            <div class="mock-card"><strong>Mostafa Omar</strong> · 3 active<br/>#1 FCU Selection <span class="mock-pill p-warn">⏳ 02h 14m</span><br/>#2 Air Balance <span class="mock-pill p-green">⏱ 1d 04h</span></div>
+            <div class="mock-card"><strong>Wael</strong> · 2 active<br/>#1 Duct Modeling <span class="mock-pill p-red">OVERDUE +40m</span></div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 5",
+          title: "تقييم التيم السري + الملاحظات المؤرخة (Admin Only)",
+          lead: "صفحة 🏆 Performance مقفولة عليك أنت بس — لا الـ Lead ولا الـ Member يقدروا يشوفوها.",
+          steps: [
+            "افتح 🏆 Performance وشوف السكور الموزون من 100 (40% مواعيد، 35% جودة من أول مرة، 15% تقدم يومي، 10% قلة تمديدات).",
+            "اضغط + Add Note (👍/👎) لتسجيل أي موقف إيجابي أو سلبي بتاريخه وتصنيفه.",
+            "استخدم فلتر السنة والشهر وقت التقييم الشهري أو السنوي واضغط Export CSV."
+          ],
+          tip: "🔒 محمية بـ RLS في Supabase — صفر وصول لأي مستخدم غير الـ Admin.",
+          voice: "صفحة Performance خاصة بيك إنت بس كـ Admin. بتديك تقييم عادل من 100 لكل مهندس، ومعاها سجل ملاحظات سرية تسجل فيه المواقف الجيدة أو السيئة بتاريخها وتفلترها بالشهر والسنة وقت التقييم.",
+          mockTitle: "🏆 Performance Scorecard (Admin Only)",
+          mockHtml: `
+            <div class="mock-card">Score: <span class="mock-pill p-green">92 A+</span> &nbsp; On-Time: <strong>95%</strong> &nbsp; Quality: <strong>90%</strong><br/>Notes: <span class="mock-pill p-green">👍 3</span><span class="mock-pill p-red">👎 1</span></div>
+            <div class="mock-card">👍 <strong>2026-12-28</strong> · Quality — سلّم حسابات Basement بدري وبدقة ممتازة.</div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 6",
+          title: "متابعة يومك (My Day) ومحاضر الاجتماعات (MOMs)",
+          lead: "نظّم يومك بين الاجتماعات والتاسكات، وحوّل قرارات الاجتماعات لتاسكات حقيقية بضغطة واحدة.",
+          steps: [
+            "في 🗓️ My Day، سجّل اجتماعاتك وشغّل التايمر اللايف، وتابع مؤشر طاقة اليوم (8h Capacity Bar).",
+            "من أي اجتماع اضغط 📝 Create MOM، اختار الأشخاص المعنيين فقط، واكتب القرارات والبنود.",
+            "اضغط 🚀 Push to Tasks & Teams لتحويل كل بند لتاسك فعلية وتبعت للمسؤول إشعار Teams فوري."
+          ],
+          tip: "🖨️ تقدر تطبع الـ MOM PDF رسمي وتشوف مين عمل ✅ Acknowledge (تم الاطلاع).",
+          voice: "من My Day بتتابع يومك بالكامل واجتماعاتك بتايمر لايف وبتعرف إذا كنت محمّل فوق 8 ساعات. وبعد أي اجتماع، بضغطة واحدة بتعمل MOM، تبعتها لناس معينة، وتحوّل البنود لتاسكات تروح للناس على Teams فورًا.",
+          mockTitle: "My Day + Project MOMs",
+          mockHtml: `
+            <div class="mock-card">8h Capacity: <strong>6.5 / 8h</strong> <span class="mock-pill p-green">1.5h buffer free</span><br/>Meeting Timer: <span class="mock-pill p-warn">● 24:15 / 60m</span></div>
+            <div class="mock-card"><strong>MOM-2026-104</strong> · Read: <span class="mock-pill p-green">✅ 3/4</span><br/><span class="mock-btn">🚀 Push to Tasks &amp; Teams</span></div>`
+        },
+        {
+          badge: "👑 Admin · شريحة 7",
+          title: "إعداد التيمات، القوالب (71 تاسك)، وTeams Webhook",
+          lead: "من صفحة واحدة تدير هيكل الشركة بالكامل بدون أي كود.",
+          steps: [
+            "افتح ⚙️ Teams, Projects & Setup.",
+            "حدّد Roles (admin / lead / member)، ووزع كل مهندس على Team معين، واملأ خانة Teams Email (@Hesco.es).",
+            "تقدر تولّد مبنى جديد من قالب 71 تاسك HVAC جاهز بضغطة واحدة!"
+          ],
+          tip: "📌 الإيميل في خانة Teams Email هو اللي بيستلم إشعارات Teams حتى لو إيميل الدخول Gmail.",
+          voice: "أخيرًا من صفحة Teams, Projects & Setup بتضيف الأعضاء وتحدد صلاحياتهم وتيمهم وتحط إيميل الـ Teams الخاص بكل واحد. وتقدر كمان تنشئ مبنى جديد بـ 71 تاسك جاهزة في ثانية واحدة.",
+          mockTitle: "Teams, Projects & Templates",
+          mockHtml: `
+            <div class="mock-card">👤 Eslam Eissa · <span class="mock-pill p-blue">admin</span> · e.eissa@hesco.es<br/>👤 Mostafa Omar · <span class="mock-pill p-green">member</span> · mostafa.omar@Hesco.es</div>
+            <div class="mock-card">🏗️ <span class="mock-btn">Generate Building from 71-Task Template</span></div>`
+        }
+      ],
+      lead: [
+        {
+          badge: "🧭 Team Lead · شريحة 1",
+          title: "دور الـ Lead ونطاق الرؤية الخاص بفريقه",
+          lead: "أنت مسؤول عن توزيع ومتابعة ومراجعة شغل التيم بتاعك فقط — بدون تداخل مع التيمات التانية.",
+          steps: [
+            "سجّل دخول بحسابك (role = lead).",
+            "النظام بيعرضلك تلقائيًا أعضاء وتاسكات التيم الخاص بيك فقط.",
+            "صفحة التقييم السري (🏆 Performance) خاصة بالـ Admin فقط ومخفية عنك."
+          ],
+          tip: "💡 استخدم أزرار المشروع والمبنى فوق للتركيز على مبنى معين وقت المراجعة.",
+          voice: "أهلاً بيك في دليل الـ Team Lead. أول ما بتدخل، النظام بيحصرلك شغلك على أعضاء التيم الخاص بيك عشان تركز في التوزيع والمتابعة والمراجعة من غير أي زحمة.",
+          mockTitle: "Team Lead Console",
+          mockHtml: `
+            <div class="mock-card"><span class="mock-pill p-purple">Role: lead</span><span class="mock-pill p-blue">HVAC Design Team</span></div>
+            <div class="mock-card">✅ متاح لك: توزيع المهام · الطابور · المراجعة · My Day · MOMs<br/>🔒 للـ Admin فقط: التقييم السري والإعدادات العامة</div>`
+        },
+        {
+          badge: "🧭 Team Lead · شريحة 2",
+          title: "توزيع التاسكات وترتيب الأولويات في الطابور",
+          lead: "وضّح لكل مهندس في تيمك إيه التاسك رقم 1 وإيه رقم 2 عشان مفيش شغل يقف.",
+          steps: [
+            "اضغط + Quick Add لإضافة تاسك لأحد أعضاء تيمك.",
+            "اضبط Queue Order (#1, #2, #3) وحدد SLA واضح.",
+            "استخدم Queue & Timers لمتابعة التايمر اللايف والموافقة/الرفض على طلبات التمديد (Extensions)."
+          ],
+          tip: "📨 أي تعيين أو تعديل مهم بيبعت تنبيه تلقائي للعضو على Teams.",
+          voice: "من صفحة Queue & Timers تقدر ترتب أولويات كل مهندس، وتعرف لو في حد محتاج تمديد وقت فتوافق أو ترفض بضغطة، وكله بيبقى لايف قدام التيم.",
+          mockTitle: "Queue & Timers — Extensions",
+          mockHtml: `
+            <div class="mock-card"><strong>⏱️ Extension Request: +4h</strong><br/>Reason: Waiting on Arch ceiling update<br/><span class="mock-btn" style="background:#10b981;">Approve</span> <span class="mock-btn" style="background:#ef4444;">Reject</span></div>`
+        },
+        {
+          badge: "🧭 Team Lead · شريحة 3",
+          title: "مراجعة الشغل والاعتماد (Review Queue)",
+          lead: "تأكد من الجودة قبل ما التاسك تتقفل نهائي.",
+          steps: [
+            "افتح Review Queue لمشاهدة التاسكات بحالة Ready for Review.",
+            "لو الشغل سليم اضغط Approve — التاسك تتقفل وأي تاسك معتمدة عليها تتفتح فورًا.",
+            "لو محتاج تعديل اختار Needs Revision واكتب ملاحظتك بوضوح للمهندس."
+          ],
+          tip: "💬 تقدر تتناقش مع المهندس جوه Comments الخاصة بالتاسك عشان كل التفاصيل تفضل متسجلة.",
+          voice: "لما مهندس يخلص تاسك، هتظهرلك في Review Queue. راجعها واضغط Approve أو Needs Revision مع ملاحظاتك، والمهندس هيستلم إشعار بالقرار فورًا.",
+          mockTitle: "Review Queue (Lead)",
+          mockHtml: `
+            <div class="mock-card"><strong>VRF System Selection</strong><br/>Progress: <strong>100%</strong> · <span class="mock-pill p-warn">Ready for Review</span><br/><span class="mock-btn" style="background:#10b981;">Approve</span> <span class="mock-btn" style="background:#ef4444;">Needs Revision</span></div>`
+        },
+        {
+          badge: "🧭 Team Lead · شريحة 4",
+          title: "اجتماعاتك (My Day) ومحاضر المشروع (MOMs)",
+          lead: "سجّل اجتماعاتك الصباحية وتابع مخرجاتها بدون ما حاجة تنسى.",
+          steps: [
+            "استخدم 🗓️ My Day لجدولة اجتماعاتك مع تايمر ومؤشر 8h.",
+            "افتح 📝 MOMs لإنشاء محضر اجتماع، اختار الحضور من فريقك، وحوّل البنود لتاسكات بضغطة واحدة.",
+            "استخدم 📺 TV Standup Mode وقت اجتماع الصباح لمراجعة كل أعضاء تيمك."
+          ],
+          tip: "✅ تابع عدّاد Read Receipts عشان تتأكد إن كل أعضاء الفريق قرأوا المحضر.",
+          voice: "في My Day بتتابع يومك واجتماعاتك، وفي MOMs بتوثق القرارات وتحولها لتاسكات بضغطة، وتقدر تشغل وضع TV Standup في اجتماع الصباح عشان الكل يتابع الطابور.",
+          mockTitle: "Standup + MOM Action Items",
+          mockHtml: `
+            <div class="mock-card">📝 <strong>MOM Action:</strong> Update riser diagram<br/><span class="mock-btn">🚀 Push to Tasks &amp; Teams</span></div>
+            <div class="mock-card">📺 TV Standup Mode: Live view of active tasks &amp; timers</div>`
+        }
+      ],
+      member: [
+        {
+          badge: "👷 Engineer / Member · شريحة 1",
+          title: "الدخول من رابط Teams أو مباشرة — وموجز الصباح",
+          lead: "أول ما توصلك تاسك على Microsoft Teams هتلاقي زرار يفتحها لك فورًا جوه الموقع.",
+          steps: [
+            "اضغط زرار Open Task Directly في رسالة Teams (أو افتح رابط الموقع وسجّل بإيميلك).",
+            "هتظهرلك رسالة Morning Brief بتلخّص أهم تاسكاتك اليوم.",
+            "الشريط العلوي (Sticky Bar) دايمًا يوريك تاسكك الحالية رقم #1 والوقت الباقي عليها."
+          ],
+          tip: "🎯 اضغط زرار Next Up (#1–#3 Only) عشان تركز في أهم 3 تاسكات بس من غير تشتيت.",
+          voice: "أهلاً بيك في دليل المهندس. أول ما توصلك رسالة على Teams بتاسك جديدة، اضغط الزرار الأزرق هتدخل عليها مباشرة. وهتلاقي شريط فوق دايمًا بيفكرك بالتاسك رقم 1 والوقت الباقي.",
+          mockTitle: "Engineer Portal — Focus Mode",
+          mockHtml: `
+            <div class="mock-card">📌 <strong>Active #1:</strong> HAP Load Calc <span class="mock-pill p-warn">⏳ 03h 40m</span></div>
+            <div class="mock-card"><span class="mock-btn">🎯 Next Up (#1–#3 Only)</span> <span class="mock-btn" style="background:#10b981;">📝 Daily Check-in (%)</span></div>`
+        },
+        {
+          badge: "👷 Engineer / Member · شريحة 2",
+          title: "التعامل مع التايمر، القفل (🔒)، وشريط نسبة الإنجاز",
+          lead: "كل كارت تاسك عليه كل اللي تحتاجه لتنفيذ ومتابعة شغلك بسرعة.",
+          steps: [
+            "تابع التايمر اللايف على الكارت. لو التاسك متوقفة لسبب خارج عنك، حوّل الحالة لـ Blocked والتايمر هيقف مؤقتًا.",
+            "لو ظهرلك 🔒 Locked فده معناه إن فيه تاسك قبلها لازم تاخد Approved الأول.",
+            "حرّك شريط Progress (0%–100%) يوميًا واضغط Daily Check-in آخر اليوم."
+          ],
+          tip: "⏱️ لو محتاج وقت إضافي، اضغط Extend واكتب كام ساعة والسبب وهيوصل للـ Lead/Admin فورًا.",
+          voice: "على كل تاسك هتلاقي تايمر بيعد تنازلي، وشريط نسبة إنجاز تسحبه وتحفظ تقدمك اليومي. ولو في عائق خارج إرادتك غير الحالة لـ Blocked التايمر هيوقف فورًا، ولو محتاج وقت زيادة اضغط Extend.",
+          mockTitle: "Task Card Controls",
+          mockHtml: `
+            <div class="mock-card"><span class="mock-pill p-blue">#2</span><strong>Duct Modeling</strong> <span class="mock-pill p-warn">⏳ 05h 12m</span><br/>Progress: <strong>65%</strong> ━━━━━━━━━━<br/><span class="mock-btn" style="background:#475569;">⏱️ Extend</span> <span class="mock-btn" style="background:#f59e0b;">⛔ Blocked</span></div>
+            <div class="mock-card">🔒 Locked — Waiting for previous task to be Approved</div>`
+        },
+        {
+          badge: "👷 Engineer / Member · شريحة 3",
+          title: "تسليم التاسك للمراجعة (Ready for Review)",
+          lead: "لما تخلص شغلك، حوّل الحالة لـ Ready for Review عشان يراجعها الـ Lead أو الـ Admin.",
+          steps: [
+            "اتأكد إن نسبة الإنجاز 100% وملاحظاتك أو رابط الملف موجودين.",
+            "غيّر الحالة إلى Ready for Review.",
+            "هيوصل إشعار للمدير للمراجعة: إما Approved (وتتقفل نهائي) أو Needs Revision مع توضيح المطلوب."
+          ],
+          tip: "ℹ️ مفيش قفل غلط: الحالة النهائية Approved بيمنحها الـ Admin/Lead فقط.",
+          voice: "أول ما تخلص شغلك، حط نسبة الإنجاز 100% وغير الحالة لـ Ready for Review. كده المدير هيستلم إشعار يراجع ويعتمدلك التاسك.",
+          mockTitle: "Submit for Grant",
+          mockHtml: `
+            <div class="mock-card">Status: <span class="mock-pill p-warn">Ready for Review</span><br/>✅ Sent to Admin/Lead for Approval!</div>`
+        },
+        {
+          badge: "👷 Engineer / Member · شريحة 4",
+          title: "قراءة محاضر الاجتماعات (MOMs) وإدارة يومك",
+          lead: "كل محضر اجتماع يخصك هيوصلك هنا، وكمان تقدر تنظم اجتماعاتك اليومية.",
+          steps: [
+            "افتح 📝 MOMs — هتلاقي فقط المحاضر الموجهة ليك.",
+            "بعد القراءة اضغط ✅ Acknowledge عشان المدير يعرف إنك اطلعت عليها.",
+            "من 🗓️ My Day سجّل اجتماعاتك الشخصية، ومن 🔑 Change Password تقدر تغيّر الباسوورد أي وقت."
+          ],
+          tip: "🔒 حسابك خاص بيك تمامًا — مش بتشوف تاسكات أو محاضر غيرك.",
+          voice: "من صفحة MOMs بتشوف محاضر الاجتماعات الخاصة بيك بس وتضغط Acknowledge بعد القراءة. ومن My Day تقدر تنظم يومك وتغير الباسوورد بتاعك من Change Password في أي وقت.",
+          mockTitle: "Targeted MOM + Read Receipt",
+          mockHtml: `
+            <div class="mock-card"><strong>MOM-2026-104 — Office HVAC Coord</strong><br/>Actions assigned to you: <strong>2</strong><br/><span class="mock-btn" style="background:#10b981;">✅ Acknowledge (Read)</span></div>`
+        }
+      ]
+    };
+
+    let currentRole = "admin";
+    let slideIdx = 0;
+    let playTimer = null;
+    let showScript = true;
+
+    const $ = (id) => document.getElementById(id);
+
+    function render() {
+      const deck = DECKS[currentRole];
+      if (slideIdx >= deck.length) slideIdx = 0;
+      const s = deck[slideIdx];
+      $("progress-fill").style.width = (((slideIdx + 1) / deck.length) * 100) + "%";
+      $("counter").textContent = `${slideIdx + 1} / ${deck.length}`;
+      $("btn-prev").disabled = slideIdx === 0;
+      $("btn-next").disabled = slideIdx === deck.length - 1;
+
+      $("stage").innerHTML = `
+        <div>
+          <span class="badge">${s.badge}</span>
+          <h1>${s.title}</h1>
+          <div class="lead-text">${s.lead}</div>
+          <div class="steps">
+            ${s.steps.map((t, i) => `<div class="step"><div class="step-num">${i + 1}</div><div>${t}</div></div>`).join("")}
+          </div>
+          <div class="tip">${s.tip}</div>
+        </div>
+        <div class="mockup">
+          <div class="mock-head"><span>${s.mockTitle}</span><span>LIVE PREVIEW</span></div>
+          ${s.mockHtml}
+        </div>`;
+
+      // Retrigger animation
+      $("stage").style.animation = "none";
+      void $("stage").offsetWidth;
+      $("stage").style.animation = "fadeUp .32s ease";
+
+      $("dots").innerHTML = deck.map((_, i) => `<div class="dot ${i === slideIdx ? "active" : ""}" data-i="${i}"></div>`).join("");
+      $("dots").querySelectorAll(".dot").forEach((d) => (d.onclick = () => { slideIdx = Number(d.dataset.i); render(); }));
+
+      $("script-box").innerHTML = `<strong>🎙️ نص الشرح الصوتي (لو بتسجّل الفيديو بصوتك):</strong><br/>${s.voice}`;
+      $("script-box").classList.toggle("hidden", !showScript);
+    }
+
+    function stopAuto() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      $("btn-play").textContent = "▶ تشغيل تلقائي (للتسجيل)";
+    }
+
+    document.querySelectorAll(".role-btn").forEach((b) => {
+      b.onclick = () => {
+        stopAuto();
+        currentRole = b.dataset.role;
+        slideIdx = 0;
+        document.querySelectorAll(".role-btn").forEach((x) => x.classList.toggle("active", x === b));
+        render();
+      };
+    });
+
+    $("btn-prev").onclick = () => { stopAuto(); if (slideIdx > 0) { slideIdx--; render(); } };
+    $("btn-next").onclick = () => {
+      stopAuto();
+      if (slideIdx < DECKS[currentRole].length - 1) { slideIdx++; render(); }
+    };
+    $("btn-script").onclick = () => { showScript = !showScript; render(); };
+    $("btn-play").onclick = () => {
+      if (playTimer) return stopAuto();
+      $("btn-play").textContent = "⏸ إيقاف التشغيل التلقائي";
+      playTimer = setInterval(() => {
+        if (slideIdx < DECKS[currentRole].length - 1) { slideIdx++; render(); }
+        else stopAuto();
+      }, 6500);
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") $("btn-next").click();
+      if (e.key === "ArrowRight") $("btn-prev").click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
