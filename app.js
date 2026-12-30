@@ -183,6 +183,14 @@ function findEmailForName(name) {
   return d ? d.email : "";
 }
 
+function findTeamsEmailForName(name) {
+  const k = String(name || "").toLowerCase();
+  const p = state.profiles.find((x) => x.name.toLowerCase() === k);
+  if (p) return (p.teams_email && p.teams_email.includes("@")) ? p.teams_email : p.email;
+  const d = state.directory.find((x) => x.name.toLowerCase() === k);
+  return d ? d.email : "";
+}
+
 async function createNotification(recipientName, recipientEmail, title, body, taskId, extraTeams) {
   try {
     await sb.from("notifications").insert({
@@ -190,11 +198,12 @@ async function createNotification(recipientName, recipientEmail, title, body, ta
       title, body: body || "", task_id: taskId || null,
     });
   } catch (e) {}
-  // Also trigger personal Microsoft Teams DM via Supabase Edge Function + Power Automate
-  if (recipientEmail && recipientEmail.includes("@")) {
+  // Prefer dedicated Teams Email (e.g. @Hesco.es) over login email
+  const teamsTarget = findTeamsEmailForName(recipientName) || recipientEmail;
+  if (teamsTarget && teamsTarget.includes("@")) {
     const t = taskId ? state.tasks.find((x) => x.id === taskId) : null;
     pushTeamsEvent({
-      recipientEmail,
+      recipientEmail: teamsTarget,
       recipientName: recipientName || "",
       event: title,
       title: (extraTeams && extraTeams.title) || t?.title || body || title,
@@ -1133,10 +1142,11 @@ function renderSettings(c) {
     <div class="panel">
       <h3>🧑‍💼 Active Team Accounts (Name, Role &amp; Team)</h3>
       <div class="table-wrap" style="box-shadow:none;">
-        <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Team</th><th></th></tr></thead>
+        <table><thead><tr><th>Name</th><th>Login Email</th><th>Teams Email (@Hesco.es)</th><th>Role</th><th>Team</th><th></th></tr></thead>
         <tbody>${state.profiles.map((p) => `<tr>
-          <td><input type="text" value="${esc(p.name)}" data-prof-name="${p.id}" style="min-width:130px;" /></td>
-          <td style="font-size:11.5px;color:var(--text-muted)">${esc(p.email)}</td>
+          <td><input type="text" value="${esc(p.name)}" data-prof-name="${p.id}" style="min-width:120px;" /></td>
+          <td style="font-size:11px;color:var(--text-muted)">${esc(p.email)}</td>
+          <td><input type="email" value="${esc(p.teams_email || "")}" data-prof-teams="${p.id}" placeholder="name@Hesco.es" style="min-width:165px;" /></td>
           <td><select data-prof-role="${p.id}"><option value="member" ${p.role === "member" ? "selected" : ""}>member</option><option value="lead" ${p.role === "lead" ? "selected" : ""}>lead</option><option value="admin" ${p.role === "admin" ? "selected" : ""}>admin</option></select></td>
           <td><select data-prof-team="${p.id}">${teamOpts(p.team_id)}</select></td>
           <td><button class="btn-primary" style="padding:5px 10px;font-size:12px;" data-save-prof="${p.id}">Save</button></td>
@@ -1170,9 +1180,11 @@ function renderSettings(c) {
   c.querySelectorAll("[data-save-prof]").forEach((btn) => (btn.onclick = async () => {
     const id = btn.dataset.saveProf;
     const name = c.querySelector(`[data-prof-name="${id}"]`).value.trim();
+    const teams_email = c.querySelector(`[data-prof-teams="${id}"]`).value.trim();
     const role = c.querySelector(`[data-prof-role="${id}"]`).value;
     const team_id = c.querySelector(`[data-prof-team="${id}"]`).value || null;
-    await sb.from("profiles").update({ name, role, team_id }).eq("id", id);
+    await sb.from("profiles").update({ name, teams_email, role, team_id }).eq("id", id);
+    if (currentUser.id === id) currentUser.teams_email = teams_email;
     if (role === "lead" && team_id) {
       const p = state.profiles.find((x) => x.id === id);
       await sb.from("teams").update({ lead_name: name, lead_email: p?.email || "" }).eq("id", team_id);
@@ -1210,7 +1222,7 @@ function renderSettings(c) {
     await sb.from("app_settings").upsert({ key: "teams_webhook", value: val });
     state.teamsWebhook = val;
     const res = await pushTeamsEvent({
-      recipientEmail: currentUser.email,
+      recipientEmail: (currentUser.teams_email && currentUser.teams_email.includes("@")) ? currentUser.teams_email : currentUser.email,
       recipientName: currentUser.name,
       event: "Test Connection ✅",
       title: "HVAC Task Hub is connected to your Microsoft Teams!",
