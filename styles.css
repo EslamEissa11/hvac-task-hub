@@ -247,6 +247,53 @@ td select, td input[type="date"], td input[type="text"] { padding: 4px 6px; bord
 .empty-state { text-align: center; padding: 34px 16px; color: var(--text-muted); }
 .loading { text-align: center; padding: 60px 20px; color: var(--text-muted); }
 
+/* Workspace Switcher (Project / Building separation) */
+.switcher-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 22px; display: flex; flex-direction: column; gap: 6px; }
+.switcher-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.switcher-row.sub { padding-top: 4px; border-top: 1px dashed var(--border); }
+.sw-label { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-inline-end: 4px; text-transform: uppercase; }
+.sw-pill { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sw-pill:hover { border-color: var(--primary); }
+.sw-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.sw-pill.b-active { background: #0f766e; color: #fff; border-color: #0f766e; }
+
+/* Morning brief & Alerts */
+.brief-banner { background: linear-gradient(135deg,#1e3a8a,#2563eb); color: #fff; border-radius: var(--radius); padding: 13px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rev-banner { background: var(--danger-bg); border: 1px solid #fca5a5; color: var(--danger); border-radius: var(--radius); padding: 11px 15px; margin-bottom: 12px; font-size: 13px; }
+.radar-box { background: var(--danger-bg); border: 1px solid #fca5a5; border-radius: var(--radius); padding: 12px 15px; margin-bottom: 14px; }
+.radar-box h4 { margin: 0 0 6px; color: var(--danger); font-size: 13.5px; }
+
+/* Bulk actions bar */
+.bulk-bar { background: var(--surface-2); border: 1px solid var(--primary); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bulk-bar select, .bulk-bar input { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: var(--surface); color: var(--text); }
+
+/* Quick action buttons on Member card */
+.quick-btns { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.qact { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.qact:hover { border-color: var(--primary); color: var(--primary); }
+.qact.primary { background: var(--info-bg); color: var(--info); border-color: #93c5fd; }
+.qact.warn { background: var(--warning-bg); color: var(--warning); border-color: #fcd34d; }
+.qact.ok { background: var(--success-bg); color: var(--success); border-color: #86efac; }
+
+/* Subtasks */
+.subtasks-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12px; }
+.subtask-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.subtask-row.done span { text-decoration: line-through; color: var(--text-muted); }
+
+/* Cross-Building Matrix */
+.matrix-cell { text-align: center !important; font-weight: 700; font-size: 11.5px; border-radius: 4px; }
+.mx-done { background: var(--success-bg); color: var(--success); }
+.mx-prog { background: var(--info-bg); color: var(--info); }
+.mx-late { background: var(--danger-bg); color: var(--danger); }
+.mx-na { background: var(--na-bg); color: var(--text-muted); }
+
+/* Visual Chart Bars */
+.chart-row { display: grid; grid-template-columns: 120px 1fr 80px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 12px; }
+.chart-stack { height: 14px; background: var(--border); border-radius: 999px; overflow: hidden; display: flex; }
+.seg-done { background: #16a34a; height: 100%; }
+.seg-late { background: #dc2626; height: 100%; }
+.seg-open { background: #2563eb; height: 100%; }
+
 /* Executive Print / PDF Report */
 @media print {
   .sidebar, .topbar, .filters-bar, .toast, .modal-backdrop, .btn-primary, .btn-ghost, .star-btn { display: none !important; }
