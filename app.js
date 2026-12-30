@@ -1438,6 +1438,8 @@ function openNew() {
   el("f-track").value = "Production"; el("f-type").value = "daily";
   el("f-phase").value = "Daily / General"; el("f-hours").value = 2;
   el("f-rev").value = ""; el("f-url").value = ""; el("f-blocked").value = "";
+  if (el("f-blocker-disc")) el("f-blocker-disc").value = "";
+  if (el("f-rework-reason")) el("f-rework-reason").value = "";
   el("f-notes").value = ""; el("f-review-notes").value = ""; el("f-private-note").value = "";
   if (activeProject) el("f-project").value = activeProject;
   if (activeBuilding) el("f-building").value = activeBuilding;
@@ -1476,6 +1478,8 @@ function openEdit(id) {
   el("f-type").value = t.type || "checklist"; el("f-hours").value = t.est_hours ?? 4;
   el("f-rev").value = t.revision || ""; el("f-url").value = t.attachment_url || "";
   el("f-blocked").value = t.blocked_reason || ""; el("f-notes").value = t.notes || "";
+  if (el("f-blocker-disc")) el("f-blocker-disc").value = t.blocker_discipline || "";
+  if (el("f-rework-reason")) el("f-rework-reason").value = t.rework_reason || "";
   el("f-review-notes").value = t.reviewer_notes || "";
   el("f-private-note").value = state.privateNotes[id] || "";
   if (el("queue-impact-warn")) el("queue-impact-warn").classList.add("hidden");
@@ -1504,6 +1508,8 @@ el("task-form").onsubmit = async (e) => {
     priority: el("f-priority").value, type, est_hours: Number(el("f-hours").value || 0),
     revision: el("f-rev").value.trim(), attachment_url: el("f-url").value.trim(),
     blocked_reason: el("f-blocked").value.trim(), notes: el("f-notes").value.trim(),
+    blocker_discipline: el("f-blocker-disc")?.value || "",
+    rework_reason: el("f-rework-reason")?.value || "",
     reviewer_notes: el("f-review-notes").value.trim(),
   };
   el("task-modal").classList.add("hidden");
