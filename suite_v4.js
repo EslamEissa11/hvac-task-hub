@@ -521,6 +521,7 @@ function renderMyDayView(c) {
                 ${m.status === "Scheduled" ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px;" data-mtg-start="${m.id}">▶ Start Timer</button>` : ""}
                 ${m.status === "Running" ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px;background:var(--danger)" data-mtg-stop="${m.id}">⏹ Stop &amp; Save</button>` : ""}
                 ${isManager() ? `<button class="btn-ghost" style="padding:4px 10px;font-size:12px;" data-mtg-mom="${m.id}">📝 Create MOM</button>` : ""}
+                <button class="btn-ghost" style="padding:4px 10px;font-size:12px;" data-mtg-ts="${m.id}">⏱️ → Timesheet</button>
                 <button class="btn-ghost" style="padding:4px 10px;font-size:12px;color:var(--danger)" data-mtg-del="${m.id}">🗑️</button>
               </div>
             </div>`).join("") || `<div class="empty-state">No meetings scheduled for today.</div>`}
@@ -596,6 +597,25 @@ function renderMyDayView(c) {
     const m = v4State.meetings.find((x) => x.id === b.dataset.mtgMom);
     window._v4PrefillMeeting = m || null;
     switchView("moms");
+  }));
+
+  c.querySelectorAll("[data-mtg-ts]").forEach((b) => (b.onclick = async () => {
+    const m = v4State.meetings.find((x) => x.id === b.dataset.mtgTs);
+    if (!m) return;
+    const hrs = Math.max(0.5, Number(((m.actual_minutes || m.planned_minutes || 60) / 60).toFixed(1)));
+    const { error } = await sb.from("timesheet_entries").insert({
+      user_id: currentUser.id,
+      engineer_name: currentUser.name,
+      log_date: m.meeting_date,
+      entry_type: "general",
+      project_name: m.project_name || "General",
+      building_name: m.building_name || "",
+      hours: hrs,
+      note: `Meeting: ${m.title}`,
+    });
+    if (error) return showToast("Error: " + error.message);
+    showToast(`Logged ${hrs}h meeting → Timesheet ✅`);
+    if (window.v6LoadData) v6LoadData();
   }));
 
   el("v4-eod-wrap").onclick = () => {
