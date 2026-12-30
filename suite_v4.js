@@ -47,14 +47,14 @@ async function v4LoadData() {
       sb.from("moms").select("*").order("meeting_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("mom_action_items").select("*").order("created_at", { ascending: true }),
     ];
-    if (isManager()) {
+    if (isAdmin()) {
       reqs.push(sb.from("performance_notes").select("*").order("note_date", { ascending: false }).order("created_at", { ascending: false }));
     }
     const res = await Promise.all(reqs);
     v4State.meetings = res[0].data || [];
     v4State.moms = res[1].data || [];
     v4State.momItems = res[2].data || [];
-    if (isManager()) v4State.perfNotes = res[3]?.data || [];
+    if (isAdmin()) v4State.perfNotes = res[3]?.data || [];
     v4State.loaded = true;
   } catch (e) {
     console.warn("v4 load error", e);
@@ -212,7 +212,7 @@ function openAddPerfNotePopup(defaultEngineer, onSaved) {
         <textarea id="pn-text" rows="3" required placeholder="مثال: خلص حسابات الـ Basement بدري وبدقة ممتازة / تأخر في تسليم تعديل الدكت بدون إخطار..."></textarea>
       </div>
       <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
-        🔒 Visible only to Admin &amp; Team Leads (hidden from Engineers). Saved permanently for Monthly &amp; Annual reviews.
+        🔒 Visible only to Admin (hidden from Team Leads &amp; Engineers). Saved permanently for Monthly &amp; Annual reviews.
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="submit" class="btn-primary">Save Note</button>
@@ -342,7 +342,7 @@ function renderPerformanceView(c) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
         <div>
           <h3 style="margin:0;">🔒 Evaluation Notes &amp; Incident Log (${periodNotes.length})</h3>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Private to Admin &amp; Lead — dated reminders for Monthly &amp; Annual reviews.</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Admin-only — dated reminders for Monthly &amp; Annual reviews.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select id="v4-pn-eng" class="search-input" style="width:auto;">
@@ -863,7 +863,7 @@ buildNav = function () {
   const nav = el("sidebar-nav");
   if (!nav) return;
   const extra = [];
-  if (isManager()) {
+  if (isAdmin()) {
     extra.push(`<button class="nav-item" data-view="performance">🏆 Performance</button>`);
   }
   extra.push(`<button class="nav-item" data-view="myday">🗓️ My Day</button>`);
@@ -887,7 +887,7 @@ render = function () {
     renderWorkspaceSwitcher();
     el("filters-bar").classList.add("hidden");
     const c = el("view-container");
-    if (currentView === "performance" && isManager()) {
+    if (currentView === "performance" && isAdmin()) {
       el("view-title").textContent = "Team Performance Scorecard";
       return renderPerformanceView(c);
     }
