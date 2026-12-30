@@ -166,7 +166,9 @@ function computeScorecards() {
 }
 
 function getFilteredPerfNotes() {
+  const allowed = new Set(teamNames());
   return (v4State.perfNotes || []).filter((n) => {
+    if (!isAdmin() && !allowed.has(n.engineer_name)) return false;
     const d = String(n.note_date || "");
     if (v4State.perfYear !== "all" && !d.startsWith(v4State.perfYear + "-")) return false;
     if (v4State.perfMonth !== "all" && d.slice(5, 7) !== v4State.perfMonth) return false;
