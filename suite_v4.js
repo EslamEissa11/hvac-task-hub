@@ -6,6 +6,10 @@ let v4State = {
   meetings: [],
   moms: [],
   momItems: [],
+  perfNotes: [],
+  perfYear: String(new Date().getFullYear()),
+  perfMonth: "all",
+  perfEngineerFilter: "",
   loaded: false,
   perfSort: "score",
   meetingTimerInterval: null,
@@ -38,14 +42,19 @@ function v4Popup(title, html) {
 async function v4LoadData() {
   if (!sb || !currentUser) return;
   try {
-    const [mRes, momRes, itemRes] = await Promise.all([
+    const reqs = [
       sb.from("my_meetings").select("*").order("meeting_date", { ascending: false }).order("start_time", { ascending: true }),
       sb.from("moms").select("*").order("meeting_date", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("mom_action_items").select("*").order("created_at", { ascending: true }),
-    ]);
-    v4State.meetings = mRes.data || [];
-    v4State.moms = momRes.data || [];
-    v4State.momItems = itemRes.data || [];
+    ];
+    if (isManager()) {
+      reqs.push(sb.from("performance_notes").select("*").order("note_date", { ascending: false }).order("created_at", { ascending: false }));
+    }
+    const res = await Promise.all(reqs);
+    v4State.meetings = res[0].data || [];
+    v4State.moms = res[1].data || [];
+    v4State.momItems = res[2].data || [];
+    if (isManager()) v4State.perfNotes = res[3]?.data || [];
     v4State.loaded = true;
   } catch (e) {
     console.warn("v4 load error", e);
@@ -156,6 +165,77 @@ function computeScorecards() {
   });
 }
 
+function getFilteredPerfNotes() {
+  return (v4State.perfNotes || []).filter((n) => {
+    const d = String(n.note_date || "");
+    if (v4State.perfYear !== "all" && !d.startsWith(v4State.perfYear + "-")) return false;
+    if (v4State.perfMonth !== "all" && d.slice(5, 7) !== v4State.perfMonth) return false;
+    if (v4State.perfEngineerFilter && n.engineer_name !== v4State.perfEngineerFilter) return false;
+    return true;
+  });
+}
+
+function openAddPerfNotePopup(defaultEngineer, onSaved) {
+  const names = teamNames();
+  const sel = defaultEngineer || names[0] || "";
+  v4Popup(
+    "📝 Add Performance Note (Private)",
+    `<form id="v4-pnote-form">
+      <div class="form-row">
+        <div class="form-group"><label>Engineer *</label>
+          <select id="pn-eng" required>${names.map((n) => `<option value="${esc(n)}" ${n === sel ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        </div>
+        <div class="form-group"><label>Date *</label><input type="date" id="pn-date" value="${v4Today()}" required /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Type *</label>
+          <select id="pn-type">
+            <option value="positive">👍 Positive (موقف إيجابي)</option>
+            <option value="negative">👎 Negative (موقف سلبي)</option>
+            <option value="neutral">📝 Neutral (ملاحظة عامة)</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Category</label>
+          <select id="pn-cat">
+            <option value="Quality">Quality</option>
+            <option value="Deadline">Deadline</option>
+            <option value="Teamwork">Teamwork</option>
+            <option value="Ownership">Ownership</option>
+            <option value="Communication">Communication</option>
+            <option value="General" selected>General</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Note / Situation Details *</label>
+        <textarea id="pn-text" rows="3" required placeholder="مثال: خلص حسابات الـ Basement بدري وبدقة ممتازة / تأخر في تسليم تعديل الدكت بدون إخطار..."></textarea>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
+        🔒 Visible only to Admin &amp; Team Leads (hidden from Engineers). Saved permanently for Monthly &amp; Annual reviews.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="submit" class="btn-primary">Save Note</button>
+      </div>
+    </form>`
+  );
+  el("v4-pnote-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await sb.from("performance_notes").insert({
+      engineer_name: el("pn-eng").value,
+      note_date: el("pn-date").value,
+      note_type: el("pn-type").value,
+      category: el("pn-cat").value,
+      note_text: el("pn-text").value.trim(),
+      created_by: currentUser.id,
+      created_by_name: currentUser.name,
+    });
+    if (error) return showToast("Error: " + error.message);
+    el("v3-popup").classList.add("hidden");
+    showToast("Performance note saved 🔒");
+    await v4LoadData();
+    if (onSaved) onSaved();
+  };
+}
+
 function renderPerformanceView(c) {
   let rows = computeScorecards();
   if (v4State.perfSort === "score") rows.sort((a, b) => b.score - a.score);
@@ -163,10 +243,26 @@ function renderPerformanceView(c) {
   else if (v4State.perfSort === "velocity") rows.sort((a, b) => b.done30 - a.done30);
   else if (v4State.perfSort === "load") rows.sort((a, b) => b.active - a.active);
 
+  const years = Array.from(new Set([String(new Date().getFullYear()), String(new Date().getFullYear() - 1)].concat((v4State.perfNotes || []).map((n) => String(n.note_date || "").slice(0, 4)).filter(Boolean)))).sort().reverse();
+  const periodNotes = getFilteredPerfNotes();
+  const noteCountMap = {};
+  (v4State.perfNotes || []).forEach((n) => {
+    const d = String(n.note_date || "");
+    if (v4State.perfYear !== "all" && !d.startsWith(v4State.perfYear + "-")) return;
+    if (v4State.perfMonth !== "all" && d.slice(5, 7) !== v4State.perfMonth) return;
+    if (!noteCountMap[n.engineer_name]) noteCountMap[n.engineer_name] = { pos: 0, neg: 0, neu: 0 };
+    if (n.note_type === "positive") noteCountMap[n.engineer_name].pos++;
+    else if (n.note_type === "negative") noteCountMap[n.engineer_name].neg++;
+    else noteCountMap[n.engineer_name].neu++;
+  });
+  rows = rows.map((r) => ({ ...r, posNotes: noteCountMap[r.name]?.pos || 0, negNotes: noteCountMap[r.name]?.neg || 0 }));
+
   const avgScore = rows.length ? Math.round(rows.reduce((s, r) => s + r.score, 0) / rows.length) : 0;
   const avgOnTime = rows.length ? Math.round(rows.reduce((s, r) => s + r.onTimePct, 0) / rows.length) : 0;
   const totalClosed7 = rows.reduce((s, r) => s + r.done7, 0);
   const totalOverdue = rows.reduce((s, r) => s + r.overdueActive, 0);
+  const months = [["01","Jan"],["02","Feb"],["03","Mar"],["04","Apr"],["05","May"],["06","Jun"],["07","Jul"],["08","Aug"],["09","Sep"],["10","Oct"],["11","Nov"],["12","Dec"]];
+  const teamOpts = teamNames();
 
   c.innerHTML = `
     <div class="kpi-grid">
@@ -185,6 +281,7 @@ function renderPerformanceView(c) {
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn-primary" id="v4-add-pnote-top">+ Add Note (👍/👎)</button>
           <select id="v4-perf-sort" class="search-input" style="width:auto;">
             <option value="score" ${v4State.perfSort === "score" ? "selected" : ""}>Sort: Overall Score</option>
             <option value="ontime" ${v4State.perfSort === "ontime" ? "selected" : ""}>Sort: On-Time %</option>
@@ -200,7 +297,7 @@ function renderPerformanceView(c) {
           <thead>
             <tr>
               <th>#</th><th>Engineer</th><th>Score</th><th>On-Time %</th><th>Quality %</th>
-              <th>Avg Progress %</th><th>Extensions</th><th>Active / Overdue</th><th>Closed (7d / 30d)</th>
+              <th>Avg Progress %</th><th>Extensions</th><th>Active / Overdue</th><th>Notes (👍/👎)</th><th>Closed (7d / 30d)</th>
             </tr>
           </thead>
           <tbody>
@@ -225,10 +322,61 @@ function renderPerformanceView(c) {
                 <td>${r.avgProgress}%</td>
                 <td>${r.extCount > 0 ? `<span class="timer-badge timer-warn">${r.extCount}</span>` : "0"}</td>
                 <td>${r.active} active ${r.overdueActive ? `· <span style="color:var(--danger);font-weight:700">${r.overdueActive} late</span>` : ""}</td>
+                <td>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    <span class="timer-badge timer-ok" title="Positive notes">👍 ${r.posNotes}</span>
+                    <span class="timer-badge ${r.negNotes ? "timer-late" : "timer-paused"}" title="Negative notes">👎 ${r.negNotes}</span>
+                    <button class="qact" data-add-pnote="${esc(r.name)}" title="Add note">+</button>
+                  </div>
+                </td>
                 <td><strong>${r.done7}</strong> / ${r.done30}</td>
-              </tr>`).join("") || `<tr><td colspan="9" class="empty-state">No engineers found</td></tr>`}
+              </tr>`).join("") || `<tr><td colspan="10" class="empty-state">No engineers found</td></tr>`}
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;">🔒 Evaluation Notes &amp; Incident Log (${periodNotes.length})</h3>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Private to Admin &amp; Lead — dated reminders for Monthly &amp; Annual reviews.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="v4-pn-eng" class="search-input" style="width:auto;">
+            <option value="">All Engineers</option>
+            ${teamOpts.map((n) => `<option value="${esc(n)}" ${v4State.perfEngineerFilter === n ? "selected" : ""}>${esc(n)}</option>`).join("")}
+          </select>
+          <select id="v4-pn-year" class="search-input" style="width:auto;">
+            <option value="all" ${v4State.perfYear === "all" ? "selected" : ""}>All Years</option>
+            ${years.map((y) => `<option value="${y}" ${v4State.perfYear === y ? "selected" : ""}>${y}</option>`).join("")}
+          </select>
+          <select id="v4-pn-month" class="search-input" style="width:auto;">
+            <option value="all" ${v4State.perfMonth === "all" ? "selected" : ""}>All Months</option>
+            ${months.map(([num, lbl]) => `<option value="${num}" ${v4State.perfMonth === num ? "selected" : ""}>${lbl}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${periodNotes.map((n) => {
+          const icon = n.note_type === "positive" ? "👍" : n.note_type === "negative" ? "👎" : "📝";
+          const cls = n.note_type === "positive" ? "pnote-pos" : n.note_type === "negative" ? "pnote-neg" : "pnote-neu";
+          return `<div class="pnote-card ${cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>${icon} ${esc(n.engineer_name)}</strong>
+                <span class="queue-pill">${esc(n.note_date)}</span>
+                <span class="timer-badge timer-paused">${esc(n.category || "General")}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:11px;color:var(--text-muted);">by ${esc(n.created_by_name || "Admin")}</span>
+                <button class="qact" style="color:var(--danger)" data-del-pnote="${n.id}" title="Delete note">🗑️</button>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:13px;line-height:1.5;">${esc(n.note_text)}</div>
+          </div>`;
+        }).join("") || `<div class="empty-state">No evaluation notes logged for this period yet. Click <strong>+ Add Note (👍/👎)</strong> to record a good or bad situation with its date.</div>`}
       </div>
     </div>
 
@@ -247,10 +395,22 @@ function renderPerformanceView(c) {
     </div>
   `;
 
+  el("v4-add-pnote-top").onclick = () => openAddPerfNotePopup(v4State.perfEngineerFilter || "", () => renderPerformanceView(c));
+  c.querySelectorAll("[data-add-pnote]").forEach((b) => (b.onclick = () => openAddPerfNotePopup(b.dataset.addPnote, () => renderPerformanceView(c))));
+  c.querySelectorAll("[data-del-pnote]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Delete this performance note?")) return;
+    await sb.from("performance_notes").delete().eq("id", b.dataset.delPnote);
+    await v4LoadData();
+    renderPerformanceView(c);
+  }));
+  el("v4-pn-eng").onchange = (e) => { v4State.perfEngineerFilter = e.target.value; renderPerformanceView(c); };
+  el("v4-pn-year").onchange = (e) => { v4State.perfYear = e.target.value; renderPerformanceView(c); };
+  el("v4-pn-month").onchange = (e) => { v4State.perfMonth = e.target.value; renderPerformanceView(c); };
+
   el("v4-perf-sort").onchange = (e) => { v4State.perfSort = e.target.value; renderPerformanceView(c); };
   el("v4-perf-csv").onclick = () => {
-    const header = "Rank,Engineer,Score,Grade,OnTimePct,QualityPct,AvgProgressPct,Extensions,Active,Overdue,Closed7d,Closed30d\n";
-    const body = rows.map((r, i) => [i + 1, `"${r.name}"`, r.score, `"${r.grade}"`, r.onTimePct, r.qualityPct, r.avgProgress, r.extCount, r.active, r.overdueActive, r.done7, r.done30].join(",")).join("\n");
+    const header = "Rank,Engineer,Score,Grade,OnTimePct,QualityPct,AvgProgressPct,Extensions,Active,Overdue,PosNotes,NegNotes,Closed7d,Closed30d\n";
+    const body = rows.map((r, i) => [i + 1, `"${r.name}"`, r.score, `"${r.grade}"`, r.onTimePct, r.qualityPct, r.avgProgress, r.extCount, r.active, r.overdueActive, r.posNotes, r.negNotes, r.done7, r.done30].join(",")).join("\n");
     const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
