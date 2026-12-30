@@ -102,6 +102,8 @@ let selectedIds = new Set();
 let selectedReviewIds = new Set();
 let activeCommentsTaskId = null;
 let showArchived = false;
+let deepLinkTaskId = new URLSearchParams(window.location.search).get("task") || sessionStorage.getItem("hvac_deeplink") || "";
+if (deepLinkTaskId) sessionStorage.setItem("hvac_deeplink", deepLinkTaskId);
 let lang = localStorage.getItem("hvac_lang") || "en";
 let isDark = localStorage.getItem("hvac_dark") === "1";
 let calDate = new Date();
@@ -214,7 +216,9 @@ async function createNotification(recipientName, recipientEmail, title, body, ta
       dueDate: (extraTeams && extraTeams.dueDate) || t?.due_date || "",
       notes: (extraTeams && extraTeams.notes) || body || "",
       actorName: currentUser?.name || "HVAC Task Hub",
-      url: "https://eslameissa11.github.io/hvac-task-hub/",
+      url: taskId
+        ? `https://eslameissa11.github.io/hvac-task-hub/?task=${encodeURIComponent(taskId)}`
+        : "https://eslameissa11.github.io/hvac-task-hub/",
     });
   }
 }
@@ -485,7 +489,7 @@ function renderMemberActions(c) {
     const cls = sch.code === "overdue" ? "overdue" : t.status === "Blocked" ? "blocked" : (t.type === "daily" || t.type === "general") ? "daily" : "";
     const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
     return `
-      <div class="action-card ${cls}">
+      <div class="action-card ${cls}" id="task-card-${esc(t.id)}">
         <div class="action-head">
           <div style="display:flex;align-items:flex-start;gap:6px;">
             <button class="star-btn" data-toggle-focus="${t.id}" title="Focus Today (max 3)">${t.is_focus_today ? "⭐" : "☆"}</button>
@@ -564,7 +568,7 @@ function renderMemberActions(c) {
         ${bMap[bName].map(renderCard).join("")}
       </div>`).join("");
     return `
-      <details class="group-box" ${idx === 0 || Object.keys(byProj).length <= 2 ? "open" : ""}>
+      <details class="group-box" ${idx === 0 || Object.keys(byProj).length <= 2 || (deepLinkTaskId && Object.values(bMap).flat().some((x) => x.id === deepLinkTaskId)) ? "open" : ""}>
         <summary>
           <span>${projName === "General" ? "🌐" : "📁"} ${esc(projName)}</span>
           <span class="sum-meta">
@@ -690,6 +694,24 @@ function renderMemberActions(c) {
     const subs = (Array.isArray(t.subtasks) ? [...t.subtasks] : []).filter((_, i) => i !== idx);
     await sb.from("tasks").update({ subtasks: subs }).eq("id", id);
   }));
+
+  // Deep-link auto-focus & highlight for ?task=<id>
+  if (deepLinkTaskId) {
+    const targetCard = document.getElementById("task-card-" + deepLinkTaskId);
+    if (targetCard) {
+      setTimeout(() => {
+        targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetCard.style.outline = "3px solid #2563eb";
+        targetCard.style.boxShadow = "0 0 0 6px rgba(37,99,235,0.18)";
+        setTimeout(() => {
+          targetCard.style.outline = "";
+          targetCard.style.boxShadow = "";
+        }, 4500);
+      }, 150);
+      deepLinkTaskId = "";
+      sessionStorage.removeItem("hvac_deeplink");
+    }
+  }
 }
 
 function renderPasswordOnly(c) {
@@ -1428,6 +1450,22 @@ async function startSession(session) {
   buildNav();
   await fetchAllData();
   subscribeRealtime();
+  // Jump directly to deep-linked task from Teams notification (?task=<id>)
+  if (deepLinkTaskId) {
+    const target = state.tasks.find((x) => x.id === deepLinkTaskId);
+    if (target) {
+      if (isManager()) {
+        openEdit(target.id);
+        deepLinkTaskId = "";
+        sessionStorage.removeItem("hvac_deeplink");
+      } else {
+        if (target.status === "Ready for Review") memberTab = "review";
+        else if (isDone(target)) memberTab = "done";
+        else memberTab = "active";
+        render();
+      }
+    }
+  }
 }
 
 el("login-form").onsubmit = async (e) => {
