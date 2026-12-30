@@ -1,7 +1,7 @@
 // ============================================================================
 // HVAC Task Hub PRO v6 — Timesheet, OT1/OT2, Deficit Offset & Leaves Module
 // Rules:
-//  - Work week: Mon-Fri (Sat & Sun = OT2 weekend)
+//  - Work week: Sun-Thu (Fri & Sat = OT2 weekend)
 //  - Official Holidays (Admin managed) = OT2
 //  - Required hours: 9h normal day | 4.5h Half-Day leave | 0h Full-Day leave / Weekend / Holiday
 //  - Leave types: ONLY Annual & Sick (Full 1.0 or Half 0.5)
@@ -38,8 +38,8 @@ async function v6LoadData() {
 
 function v6IsWeekend(dateStr) {
   const d = new Date(dateStr + "T12:00:00");
-  const dow = d.getDay(); // 0 = Sun, 6 = Sat
-  return dow === 0 || dow === 6;
+  const dow = d.getDay(); // 5 = Fri, 6 = Sat
+  return dow === 5 || dow === 6;
 }
 
 function v6IsHoliday(dateStr) {
@@ -169,7 +169,7 @@ function v6RenderLog(body) {
       <div class="kpi-card"><div class="kpi-label">Logged (${ds})</div><div class="kpi-val">${day.logged.toFixed(1)}h / ${day.required}h</div><div style="font-size:11px;color:var(--text-muted)">${day.tag}</div></div>
       <div class="kpi-card"><div class="kpi-label">Month Net OT1</div><div class="kpi-val" style="color:var(--success)">+${myMonth.netOt1}h</div><div style="font-size:11px;color:var(--text-muted)">Gross ${myMonth.grossOt1}h − Deficit ${myMonth.totalDeficit}h</div></div>
       <div class="kpi-card"><div class="kpi-label">Month Hours Deficit</div><div class="kpi-val" style="color:${myMonth.remainingDeficit > 0 ? "var(--danger)" : "var(--success)"}">${myMonth.remainingDeficit > 0 ? `-${myMonth.remainingDeficit}h` : "0h"}</div><div style="font-size:11px;color:var(--text-muted)">After OT1 offset</div></div>
-      <div class="kpi-card"><div class="kpi-label">Month OT2 (Wknd/Hol)</div><div class="kpi-val" style="color:#7c3aed">+${myMonth.ot2}h</div><div style="font-size:11px;color:var(--text-muted)">Sat, Sun &amp; Holidays</div></div>
+      <div class="kpi-card"><div class="kpi-label">Month OT2 (Wknd/Hol)</div><div class="kpi-val" style="color:#7c3aed">+${myMonth.ot2}h</div><div style="font-size:11px;color:var(--text-muted)">Fri, Sat &amp; Holidays</div></div>
     </div>
 
     <div class="v4-grid-2" style="margin-top:14px;">
@@ -331,7 +331,7 @@ function v6RenderSummary(body) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <div>
           <h3 style="margin:0;">📊 Monthly Hours, OT1 / OT2 &amp; Deficit Offset (${v6State.month})</h3>
-          <div style="font-size:12px;color:var(--text-muted);">9h/day (4.5h half-leave) · Shortage auto-deducted from OT1 · Sat/Sun &amp; Holidays = OT2</div>
+          <div style="font-size:12px;color:var(--text-muted);">9h/day (4.5h half-leave) · Shortage auto-deducted from OT1 · Fri/Sat &amp; Holidays = OT2</div>
         </div>
         <button class="btn-ghost" id="v6-sum-csv">⬇️ Export Payroll CSV</button>
       </div>
@@ -408,7 +408,7 @@ function v6RenderHolidays(body) {
       ${v6State.holidays.map((h) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;">
         <span><strong>${esc(h.holiday_date)}</strong> — ${esc(h.name)}</span>
         <button class="qact" style="color:var(--danger)" data-del-hol="${h.id}">🗑️</button>
-      </div>`).join("") || `<div class="empty-state">No official holidays added yet. Saturdays &amp; Sundays are already OT2 automatically.</div>`}
+      </div>`).join("") || `<div class="empty-state">No official holidays added yet. Fridays &amp; Saturdays are already OT2 automatically.</div>`}
     </div>
   `;
   el("v6-hol-form").onsubmit = async (e) => {
