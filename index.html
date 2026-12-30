@@ -58,6 +58,9 @@
         </div>
       </header>
 
+      <!-- Sticky Active Task Bar (Live Countdown Timer for Member's current #1 task) -->
+      <div class="sticky-active-bar hidden" id="sticky-active-bar"></div>
+
       <!-- Project & Building Switcher (Strict Visual Separation) -->
       <section class="switcher-bar hidden" id="workspace-switcher">
         <div class="switcher-row" id="project-pills"></div>
@@ -125,8 +128,20 @@
         </div>
         <div class="form-row">
           <div class="form-group"><label>Assigned To</label><select id="f-assignee"></select></div>
-          <div class="form-group"><label>Due Date</label><input type="date" id="f-due" /></div>
+          <div class="form-group"><label>Due Date &amp; Time (SLA)</label><input type="datetime-local" id="f-due-at" /></div>
         </div>
+        <div class="sla-presets" id="sla-presets">
+          <span style="font-size:11px;color:var(--text-muted);font-weight:700;">Quick SLA:</span>
+          <button type="button" class="qchip" data-sla="4h">+4 Hours</button>
+          <button type="button" class="qchip" data-sla="today5">Today 5 PM</button>
+          <button type="button" class="qchip" data-sla="tomorrow">Tomorrow 5 PM</button>
+          <button type="button" class="qchip" data-sla="eow">End of Week</button>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Queue Order (#1 = First)</label><input type="number" id="f-queue-order" min="1" value="1" /></div>
+          <div class="form-group"><label>Depends On (Unlocks after Approved)</label><select id="f-depends-on"><option value="">None (Ready Immediately)</option></select></div>
+        </div>
+        <div class="queue-warn hidden" id="queue-impact-warn"></div>
         <div class="form-row">
           <div class="form-group"><label>Track</label><select id="f-track"><option value="Production">Production</option><option value="Review & QC">Review &amp; QC</option><option value="General">General</option></select></div>
           <div class="form-group">
@@ -197,6 +212,32 @@
     </div>
   </div>
 
+  <!-- Universal v3 Popup (Morning Brief / Next Task Handoff / Extension / Check-in / 1h Reminder) -->
+  <div class="modal-backdrop hidden" id="v3-popup">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header">
+        <h2 id="v3-popup-title">Notice</h2>
+        <button class="icon-btn" id="btn-close-v3-popup">✕</button>
+      </div>
+      <div id="v3-popup-body" style="padding:16px 18px;"></div>
+    </div>
+  </div>
+
+  <!-- TV / Meeting Room Full-Screen Queue Board -->
+  <div class="tv-overlay hidden" id="tv-overlay">
+    <div class="tv-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="brand-icon">HV</div>
+        <div>
+          <h2 style="margin:0;color:#fff;">LIVE EXECUTION QUEUE — STANDUP BOARD</h2>
+          <div style="font-size:12px;color:#94a3b8;" id="tv-clock">—</div>
+        </div>
+      </div>
+      <button class="btn-ghost" style="color:#fff;border-color:rgba(255,255,255,0.3);" id="btn-close-tv">✕ Exit TV Mode</button>
+    </div>
+    <div class="tv-grid" id="tv-grid"></div>
+  </div>
+
   <!-- Login Screen -->
   <div class="login-overlay" id="login-screen">
     <div class="login-card">
@@ -229,5 +270,6 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="execution_v3.js"></script>
 </body>
 </html>
