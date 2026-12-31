@@ -409,6 +409,7 @@ function render() {
   populateAdminDropdowns();
   const titles = {
     overview: "Overview & At-Risk Radar",
+    queue: "Queue & Timers",
     daily: "Daily & General Tasks",
     review: "QC Review Queue",
     matrix: "Cross-Building Phase Matrix",
