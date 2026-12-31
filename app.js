@@ -1264,7 +1264,7 @@ function renderSettings(c) {
     </div>
 
     <div class="settings-grid">
-      <div class="panel"><h3>📁 Projects &amp; Archive</h3><div class="table-wrap" style="box-shadow:none;margin-bottom:8px;"><table><tbody>${state.projects.map((p) => `<tr><td><strong>${esc(p.name)}</strong>${p.is_archived ? ` <span class="pill pill-na" style="font-size:10px;">Archived</span>` : ""}</td><td style="display:flex;gap:6px;justify-content:flex-end;"><button class="btn-ghost" data-arch="${p.id}" data-av="${!p.is_archived}">${p.is_archived ? "Restore" : "Archive"}</button>${p.is_archived ? `<button class="btn-ghost" style="color:var(--danger);border-color:rgba(239,68,68,.35);" data-del-proj="${p.id}" data-del-pname="${esc(p.name)}">🗑️ Delete</button>` : ""}</td></tr>`).join("")}</tbody></table></div><div class="inline-add"><input id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div></div>
+      <div class="panel"><h3>📁 Projects &amp; Archive</h3><div class="table-wrap" style="box-shadow:none;margin-bottom:8px;"><table><tbody>${state.projects.map((p) => `<tr><td><strong>${esc(p.name)}</strong>${p.is_archived ? ` <span class="pill pill-na" style="font-size:10px;">Archived</span>` : ""}</td><td style="display:flex;gap:6px;justify-content:flex-end;"><button class="btn-ghost" data-ren-proj="${p.id}" data-ren-pname="${esc(p.name)}" title="Rename Project">✏️ Rename</button><button class="btn-ghost" data-arch="${p.id}" data-av="${!p.is_archived}">${p.is_archived ? "Restore" : "Archive"}</button>${p.is_archived ? `<button class="btn-ghost" style="color:var(--danger);border-color:rgba(239,68,68,.35);" data-del-proj="${p.id}" data-del-pname="${esc(p.name)}">🗑️ Delete</button>` : ""}</td></tr>`).join("")}</tbody></table></div><div class="inline-add"><input id="new-p" placeholder="Project name..." /><button class="btn-primary" id="btn-add-p">Add</button></div></div>
       <div class="panel"><h3>💬 Microsoft Teams Personal DM Webhook (Power Automate)</h3><div class="inline-add"><input id="set-wh" value="${esc(state.teamsWebhook)}" placeholder="https://prod-xx.logic.azure.com/workflows/..." /><button class="btn-primary" id="btn-save-wh">Save</button><button class="btn-ghost" id="btn-test-wh">🧪 Send Test to Me</button></div></div>
     </div>`;
 
@@ -1334,6 +1334,30 @@ function renderSettings(c) {
     showToast(`✅ Created ${source.length} tasks for ${building}!`); fetchAllData();
   };
   c.querySelectorAll("[data-arch]").forEach((b) => (b.onclick = async () => { await sb.from("projects").update({ is_archived: b.dataset.av === "true" }).eq("id", b.dataset.arch); fetchAllData(); }));
+  c.querySelectorAll("[data-ren-proj]").forEach((b) => (b.onclick = async () => {
+    const pid = b.dataset.renProj;
+    const oldName = b.dataset.renPname;
+    const newName = (prompt(`Enter new name for project "${oldName}":`, oldName) || "").trim();
+    if (!newName || newName === oldName) return;
+    if (state.projects.some((p) => p.name.toLowerCase() === newName.toLowerCase())) {
+      return showToast("⚠️ A project with this name already exists.");
+    }
+    const { error } = await sb.from("projects").update({ name: newName }).eq("id", pid);
+    if (error) return showToast("Error: " + error.message);
+    await Promise.all([
+      sb.from("buildings").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("tasks").update({ project: newName }).eq("project", oldName),
+      sb.from("moms").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("my_meetings").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("timesheet_entries").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("drawing_register").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("submission_milestones").update({ project_name: newName }).eq("project_name", oldName),
+      sb.from("weekly_snapshots").update({ project_name: newName }).eq("project_name", oldName),
+    ].map((p) => p.then(() => {}).catch(() => {})));
+    if (activeProject === oldName) activeProject = newName;
+    showToast(`Renamed "${oldName}" → "${newName}" ✅`);
+    fetchAllData();
+  }));
   c.querySelectorAll("[data-del-proj]").forEach((b) => (b.onclick = async () => {
     const pid = b.dataset.delProj;
     const pname = b.dataset.delPname;
