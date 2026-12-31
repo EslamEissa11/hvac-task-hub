@@ -398,25 +398,85 @@ window.renderQueueAndTimers = function (c, tasks) {
       </div>
       <div class="table-wrap" style="box-shadow:none;">
         <table>
-          <thead><tr><th style="width:42px;">Drag</th><th>Order</th><th>Task &amp; Chain</th><th>Engineer</th><th>Progress</th><th>Live Countdown</th></tr></thead>
+          <thead><tr><th style="width:42px;">Drag</th><th>Order</th><th>Task &amp; Chain</th><th>Engineer (Quick Assign)</th><th>Progress</th><th>Live Countdown / SLA</th><th style="width:52px;">Edit</th></tr></thead>
           <tbody id="v3-dnd-tbody">${sortedByQueue.slice(0, 60).map((t, idx) => {
             const cd = formatCountdown(t);
             const locked = isTaskLocked(t);
+            const engOpts = teamNames();
             return `<tr class="v3-dnd-row ${locked ? "locked-card" : ""}" draggable="true" data-qid="${t.id}">
               <td style="cursor:grab;color:var(--text-muted);font-weight:900;text-align:center;user-select:none;" title="Drag to reorder">⋮⋮</td>
               <td><span class="queue-pill">#${idx + 1}</span></td>
               <td class="task-title-cell" data-edit="${t.id}">${locked ? "🔒 " : ""}${esc(t.title)}<div style="font-size:10.5px;color:var(--text-muted)">${esc(t.building)}</div>${renderBaton(t)}</td>
-              <td>${esc(t.assignee_name || "—")}</td>
-              <td style="min-width:110px;"><div class="progress-track"><div class="progress-fill" style="width:${t.progress_pct || 0}%"></div></div><div style="font-size:10.5px;color:var(--text-muted);">${t.progress_pct || 0}%</div></td>
-              <td><span class="timer-badge ${cd.cls}" data-live-timer="${t.id}">${cd.text}</span></td>
+              <td>
+                <select class="inline-sel" data-q-eng="${t.id}" style="min-width:130px;padding:4px 6px;font-size:12px;">
+                  <option value="">— Unassigned —</option>
+                  ${engOpts.map((n) => `<option value="${esc(n)}" ${t.assignee_name === n ? "selected" : ""}>${esc(n)}</option>`).join("")}
+                </select>
+              </td>
+              <td style="min-width:105px;"><div class="progress-track"><div class="progress-fill" style="width:${t.progress_pct || 0}%"></div></div><div style="font-size:10.5px;color:var(--text-muted);">${t.progress_pct || 0}%</div></td>
+              <td style="white-space:nowrap;">
+                <span class="timer-badge ${cd.cls}" data-live-timer="${t.id}">${cd.text}</span>
+                <select class="inline-sel" data-q-sla="${t.id}" style="margin-top:4px;display:block;padding:2px 5px;font-size:11px;width:118px;">
+                  <option value="">Set SLA...</option>
+                  <option value="4h">+4 Hours</option>
+                  <option value="today5">Today 5 PM</option>
+                  <option value="tomorrow">Tomorrow 5 PM</option>
+                  <option value="eow">End of Week</option>
+                  <option value="clear">Clear Timer</option>
+                </select>
+              </td>
+              <td><button class="btn-ghost" style="padding:4px 8px;font-size:12px;" data-edit="${t.id}" title="Full Edit">✏️</button></td>
             </tr>`;
-          }).join("") || `<tr><td colspan="6" class="empty-state">No open tasks</td></tr>`}</tbody>
+          }).join("") || `<tr><td colspan="7" class="empty-state">No open tasks</td></tr>`}</tbody>
         </table>
       </div>
     </div>`;
 
   el("btn-open-tv-inline").onclick = window.openTvMode;
   c.querySelectorAll("[data-edit]").forEach((n) => (n.onclick = () => openEdit(n.dataset.edit)));
+
+  // Inline Quick Assign Engineer (+ Teams DM notification!)
+  c.querySelectorAll("[data-q-eng]").forEach((sel) => (sel.onchange = async () => {
+    const tid = sel.dataset.qEng;
+    const newName = sel.value;
+    const t = state.tasks.find((x) => x.id === tid);
+    if (!t) return;
+    const prof = state.profiles.find((p) => p.name === newName);
+    t.assignee_name = newName;
+    t.assignee_email = prof?.email || "";
+    const { error } = await sb.from("tasks").update({ assignee_name: newName, assignee_email: prof?.email || "" }).eq("id", tid);
+    if (error) return showToast("Error: " + error.message);
+    if (newName && typeof createNotification === "function") {
+      await createNotification(newName, prof?.email || "", "New Task Assigned (Queue)", `${t.title} (${t.building || ""})`, tid);
+    }
+    showToast(newName ? `Assigned → ${newName} ✅` : "Unassigned");
+  }));
+
+  // Inline Quick SLA / Timer selector
+  c.querySelectorAll("[data-q-sla]").forEach((sel) => (sel.onchange = async () => {
+    const tid = sel.dataset.qSla;
+    const mode = sel.value;
+    if (!mode) return;
+    const t = state.tasks.find((x) => x.id === tid);
+    if (!t) return;
+    let due_at = null, due_date = null;
+    if (mode !== "clear") {
+      const d = new Date();
+      if (mode === "4h") d.setHours(d.getHours() + 4);
+      else if (mode === "today5") d.setHours(17, 0, 0, 0);
+      else if (mode === "tomorrow") { d.setDate(d.getDate() + 1); d.setHours(17, 0, 0, 0); }
+      else if (mode === "eow") { const add = (4 - d.getDay() + 7) % 7 || 7; d.setDate(d.getDate() + add); d.setHours(17, 0, 0, 0); }
+      due_at = d.toISOString();
+      due_date = d.toISOString().slice(0, 10);
+    }
+    t.due_at = due_at;
+    t.due_date = due_date;
+    const { error } = await sb.from("tasks").update({ due_at, due_date }).eq("id", tid);
+    if (error) return showToast("Error: " + error.message);
+    sel.value = "";
+    showToast(mode === "clear" ? "Timer cleared" : "SLA Timer updated ⏱️");
+    window.renderQueueAndTimers(c, tasks);
+  }));
 
   // Smooth Drag & Drop Queue Reordering (instant sequential #1..#N update!)
   let dragTaskId = null;
