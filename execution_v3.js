@@ -392,23 +392,23 @@ window.renderQueueAndTimers = function (c, tasks) {
     </div>` : ""}
 
     <div class="panel">
-      <h3>🏁 Ordered Execution Queue (#1 → #N)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h3 style="margin:0;">🏁 Ordered Execution Queue (#1 → #N)</h3>
+        <span style="font-size:12px;color:var(--text-muted);">↕️ Drag &amp; drop any row to reorder instantly</span>
+      </div>
       <div class="table-wrap" style="box-shadow:none;">
         <table>
-          <thead><tr><th>Order</th><th>Task &amp; Chain</th><th>Engineer</th><th>Progress</th><th>Live Countdown</th><th>Reorder</th></tr></thead>
-          <tbody>${sortedByQueue.slice(0, 60).map((t, idx) => {
+          <thead><tr><th style="width:42px;">Drag</th><th>Order</th><th>Task &amp; Chain</th><th>Engineer</th><th>Progress</th><th>Live Countdown</th></tr></thead>
+          <tbody id="v3-dnd-tbody">${sortedByQueue.slice(0, 60).map((t, idx) => {
             const cd = formatCountdown(t);
             const locked = isTaskLocked(t);
-            return `<tr class="${locked ? "locked-card" : ""}">
-              <td><span class="queue-pill">#${t.queue_order < 999 ? t.queue_order : idx + 1}</span></td>
+            return `<tr class="v3-dnd-row ${locked ? "locked-card" : ""}" draggable="true" data-qid="${t.id}">
+              <td style="cursor:grab;color:var(--text-muted);font-weight:900;text-align:center;user-select:none;" title="Drag to reorder">⋮⋮</td>
+              <td><span class="queue-pill">#${idx + 1}</span></td>
               <td class="task-title-cell" data-edit="${t.id}">${locked ? "🔒 " : ""}${esc(t.title)}<div style="font-size:10.5px;color:var(--text-muted)">${esc(t.building)}</div>${renderBaton(t)}</td>
               <td>${esc(t.assignee_name || "—")}</td>
               <td style="min-width:110px;"><div class="progress-track"><div class="progress-fill" style="width:${t.progress_pct || 0}%"></div></div><div style="font-size:10.5px;color:var(--text-muted);">${t.progress_pct || 0}%</div></td>
               <td><span class="timer-badge ${cd.cls}" data-live-timer="${t.id}">${cd.text}</span></td>
-              <td style="white-space:nowrap;">
-                <button class="btn-ghost" style="padding:2px 7px;" data-qmove="${t.id}" data-qval="${Math.max(1, (t.queue_order < 999 ? t.queue_order : idx + 1) - 1)}">⬆️</button>
-                <button class="btn-ghost" style="padding:2px 7px;" data-qmove="${t.id}" data-qval="${(t.queue_order < 999 ? t.queue_order : idx + 1) + 1}">⬇️</button>
-              </td>
             </tr>`;
           }).join("") || `<tr><td colspan="6" class="empty-state">No open tasks</td></tr>`}</tbody>
         </table>
@@ -417,10 +417,51 @@ window.renderQueueAndTimers = function (c, tasks) {
 
   el("btn-open-tv-inline").onclick = window.openTvMode;
   c.querySelectorAll("[data-edit]").forEach((n) => (n.onclick = () => openEdit(n.dataset.edit)));
-  c.querySelectorAll("[data-qmove]").forEach((btn) => (btn.onclick = async () => {
-    await sb.from("tasks").update({ queue_order: Number(btn.dataset.qval) }).eq("id", btn.dataset.qmove);
-    showToast("Queue updated");
-  }));
+
+  // Smooth Drag & Drop Queue Reordering (instant sequential #1..#N update!)
+  let dragTaskId = null;
+  const visibleSlice = sortedByQueue.slice(0, 60);
+  c.querySelectorAll(".v3-dnd-row").forEach((row) => {
+    row.ondragstart = (e) => {
+      dragTaskId = row.dataset.qid;
+      row.style.opacity = "0.45";
+      e.dataTransfer.effectAllowed = "move";
+    };
+    row.ondragend = () => {
+      row.style.opacity = "";
+      c.querySelectorAll(".v3-dnd-row").forEach((r) => (r.style.outline = ""));
+    };
+    row.ondragover = (e) => {
+      e.preventDefault();
+      row.style.outline = "2px dashed var(--primary)";
+    };
+    row.ondragleave = () => { row.style.outline = ""; };
+    row.ondrop = async (e) => {
+      e.preventDefault();
+      row.style.outline = "";
+      const targetId = row.dataset.qid;
+      if (!dragTaskId || dragTaskId === targetId) return;
+      const orderedIds = visibleSlice.map((x) => x.id);
+      const fromIdx = orderedIds.indexOf(dragTaskId);
+      const toIdx = orderedIds.indexOf(targetId);
+      if (fromIdx < 0 || toIdx < 0) return;
+      orderedIds.splice(toIdx, 0, orderedIds.splice(fromIdx, 1)[0]);
+
+      // Optimistic local update for instant UI feedback (no refresh needed!)
+      const updates = [];
+      orderedIds.forEach((id, i) => {
+        const newOrder = i + 1;
+        const obj = state.tasks.find((x) => x.id === id);
+        if (obj && obj.queue_order !== newOrder) {
+          obj.queue_order = newOrder;
+          updates.push(sb.from("tasks").update({ queue_order: newOrder }).eq("id", id));
+        }
+      });
+      window.renderQueueAndTimers(c, tasks);
+      showToast(`Moved to #${toIdx + 1} ✅`);
+      if (updates.length) await Promise.all(updates);
+    };
+  });
   el("btn-smart-sort").onclick = async () => {
     const scored = [...active].sort((a, b) => getSmartScore(b) - getSmartScore(a)).slice(0, 40);
     for (let i = 0; i < scored.length; i++) {
