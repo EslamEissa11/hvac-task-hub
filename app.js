@@ -1566,7 +1566,7 @@ el("btn-close-modal").onclick = () => el("task-modal").classList.add("hidden");
 el("btn-cancel-modal").onclick = () => el("task-modal").classList.add("hidden");
 el("btn-export-excel").onclick = exportExcel;
 el("btn-print-report").onclick = () => { switchView("overview"); setTimeout(() => window.print(), 200); };
-el("btn-theme").onclick = () => { isDark = !isDark; localStorage.setItem("hvac_dark", isDark ? "1" : "0"); applyThemeAndLang(); };
+el("btn-theme").onclick = () => { isDark = !isDark; localStorage.setItem("hvac_dark", isDark ? "1" : "0"); applyThemeAndLang(); render(); };
 el("btn-lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("hvac_lang", lang); applyThemeAndLang(); render(); };
 el("btn-notif").onclick = () => el("notif-dropdown").classList.toggle("hidden");
 el("btn-notif-read-all").onclick = async () => {
