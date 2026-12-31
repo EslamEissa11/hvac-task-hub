@@ -26,11 +26,11 @@ function v7DestroyCharts() {
 }
 
 function v7TextColor() {
-  return document.body.classList.contains("dark") ? "#cbd5e1" : "#334155";
+  return (document.body.classList.contains("dark") || localStorage.getItem("hvac_dark") === "1") ? "#f1f5f9" : "#334155";
 }
 
 function v7GridColor() {
-  return document.body.classList.contains("dark") ? "rgba(148,163,184,0.14)" : "rgba(15,23,42,0.08)";
+  return (document.body.classList.contains("dark") || localStorage.getItem("hvac_dark") === "1") ? "rgba(226,232,240,0.18)" : "rgba(15,23,42,0.08)";
 }
 
 // #13 Zero-dependency Celebration Confetti
@@ -137,6 +137,8 @@ function v7EnhanceOverview(c) {
   const statusOrder = ["Approved", "Completed", "In Progress", "Ready for Review", "Needs Revision", "Blocked", "Not Started"];
   const statusColors = ["#10b981", "#22c55e", "#3b82f6", "#f59e0b", "#f97316", "#ef4444", "#94a3b8"];
   const statusCounts = statusOrder.map((s) => tasks.filter((t) => t.status === s).length);
+  Chart.defaults.color = v7TextColor();
+  Chart.defaults.borderColor = v7GridColor();
 
   v7Charts.push(new Chart(el("v7-ov-donut"), {
     type: "doughnut",
@@ -274,6 +276,8 @@ async function renderVisualDashboards(c) {
 
   const txt = v7TextColor();
   const grid = v7GridColor();
+  Chart.defaults.color = txt;
+  Chart.defaults.borderColor = grid;
 
   // 1. Status Donut
   const stOrder = ["Approved", "Completed", "In Progress", "Ready for Review", "Needs Revision", "Blocked", "Not Started"];
