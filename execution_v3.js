@@ -416,7 +416,13 @@ window.renderQueueAndTimers = function (c, tasks) {
               <td style="min-width:105px;"><div class="progress-track"><div class="progress-fill" style="width:${t.progress_pct || 0}%"></div></div><div style="font-size:10.5px;color:var(--text-muted);">${t.progress_pct || 0}%</div></td>
               <td style="white-space:nowrap;">
                 <span class="timer-badge ${cd.cls}" data-live-timer="${t.id}">${cd.text}</span>
-                <select class="inline-sel" data-q-sla="${t.id}" style="margin-top:4px;display:block;padding:2px 5px;font-size:11px;width:118px;">
+                <div style="display:flex;gap:3px;align-items:center;margin-top:4px;">
+                  <input type="number" min="0" max="999" placeholder="H" value="${Math.floor(Number(t.est_hours) || 0) || ""}" data-qh="${t.id}" style="width:38px;padding:2px 4px;font-size:11px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);" title="Hours" />
+                  <span style="font-size:11px;color:var(--text-muted);">:</span>
+                  <input type="number" min="0" max="59" placeholder="M" value="${Math.round(((Number(t.est_hours) || 0) % 1) * 60) || ""}" data-qm="${t.id}" style="width:38px;padding:2px 4px;font-size:11px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);" title="Minutes" />
+                  <button class="btn-primary" style="padding:2px 6px;font-size:11px;" data-qstart="${t.id}" title="Start exact H:M countdown">▶</button>
+                </div>
+                <select class="inline-sel" data-q-sla="${t.id}" style="margin-top:3px;display:block;padding:2px 5px;font-size:11px;width:118px;">
                   <option value="">Set SLA...</option>
                   <option value="4h">+4 Hours</option>
                   <option value="today5">Today 5 PM</option>
@@ -450,6 +456,26 @@ window.renderQueueAndTimers = function (c, tasks) {
       await createNotification(newName, prof?.email || "", "New Task Assigned (Queue)", `${t.title} (${t.building || ""})`, tid);
     }
     showToast(newName ? `Assigned → ${newName} ✅` : "Unassigned");
+  }));
+
+  // Inline exact Hours : Minutes countdown starter
+  c.querySelectorAll("[data-qstart]").forEach((btn) => (btn.onclick = async () => {
+    const tid = btn.dataset.qstart;
+    const h = Math.max(0, Number(c.querySelector(`[data-qh="${tid}"]`)?.value || 0));
+    const m = Math.max(0, Number(c.querySelector(`[data-qm="${tid}"]`)?.value || 0));
+    const totalMin = h * 60 + m;
+    if (totalMin <= 0) return showToast("Enter hours or minutes first!");
+    const t = state.tasks.find((x) => x.id === tid);
+    if (!t) return;
+    const d = new Date(Date.now() + totalMin * 60000);
+    const due_at = d.toISOString();
+    const due_date = due_at.slice(0, 10);
+    const est_hours = Number((totalMin / 60).toFixed(2));
+    t.due_at = due_at; t.due_date = due_date; t.est_hours = est_hours;
+    const { error } = await sb.from("tasks").update({ due_at, due_date, est_hours }).eq("id", tid);
+    if (error) return showToast("Error: " + error.message);
+    showToast(`⏱️ Timer started: ${h}h ${m}m!`);
+    window.renderQueueAndTimers(c, tasks);
   }));
 
   // Inline Quick SLA / Timer selector
