@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="app-shell hidden" id="app-shell">
@@ -104,7 +105,17 @@
       </section>
 
       <section id="view-container" class="view-container">
-        <div class="loading">⏳ Connecting to Supabase...</div>
+        <div class="v7-skel-wrap">
+          <div class="v7-skel-grid">
+            <div class="v7-skel v7-skel-kpi"></div>
+            <div class="v7-skel v7-skel-kpi"></div>
+            <div class="v7-skel v7-skel-kpi"></div>
+            <div class="v7-skel v7-skel-kpi"></div>
+          </div>
+          <div class="v7-skel v7-skel-card"></div>
+          <div class="v7-skel v7-skel-row"></div>
+          <div class="v7-skel v7-skel-row"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -280,5 +291,6 @@
   <script src="suite_v4.js"></script>
   <script src="dynamic_v5.js"></script>
   <script src="timesheet_v6.js"></script>
+  <script src="visual_v7.js"></script>
 </body>
 </html>
