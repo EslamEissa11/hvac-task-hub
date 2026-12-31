@@ -1035,6 +1035,7 @@ function renderTable(c, tasks) {
       <strong>${selectedIds.size} selected:</strong>
       <select id="bulk-assignee"><option value="">Reassign to...</option>${teamNames().map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}</select>
       <select id="bulk-status"><option value="">Change status...</option>${STATUSES.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>
+      <input type="date" id="bulk-due" title="Set Due Date for all selected" />
       <button class="btn-primary" id="btn-bulk-apply">Apply</button>
       <button class="btn-ghost" id="btn-bulk-3d">📅 +3 Days</button>
       <button class="btn-ghost" id="btn-bulk-7d">📅 +1 Week</button>
@@ -1069,13 +1070,22 @@ function renderTable(c, tasks) {
   el("btn-bulk-apply").onclick = async () => {
     const ids = Array.from(selectedIds); if (!ids.length) return;
     const upd = {};
-    const a = el("bulk-assignee").value, s = el("bulk-status").value;
+    const a = el("bulk-assignee").value, s = el("bulk-status").value, d = el("bulk-due")?.value || "";
     if (a) { upd.assignee_name = a; upd.assignee_email = findEmailForName(a); }
     if (s) upd.status = s;
+    if (d) { upd.due_date = d; upd.due_at = d + "T17:00:00"; }
     if (!Object.keys(upd).length) return;
     const { error } = await sb.from("tasks").update(upd).in("id", ids);
     if (error) showToast("⚠️ " + error.message);
-    else { selectedIds.clear(); showToast(`✅ Updated ${ids.length} tasks!`); }
+    else {
+      if (a) {
+        const firstT = state.tasks.find((x) => x.id === ids[0]);
+        await createNotification(a, upd.assignee_email, `${ids.length} Tasks Assigned to You`, ids.length === 1 ? (firstT?.title || "") : `Assigned ${ids.length} tasks (starting with ${firstT?.title || ""})`, ids[0]);
+      }
+      selectedIds.clear();
+      showToast(`✅ Updated ${ids.length} tasks!`);
+      await fetchAllData();
+    }
   };
   const shiftDates = async (days) => {
     const ids = Array.from(selectedIds);
@@ -1434,17 +1444,46 @@ el("btn-close-comments").onclick = () => { activeCommentsTaskId = null; el("comm
 function bindInline(c) {
   c.querySelectorAll("[data-edit]").forEach((n) => (n.onclick = () => openEdit(n.dataset.edit)));
   c.querySelectorAll("[data-comments]").forEach((n) => (n.onclick = () => openComments(n.dataset.comments)));
-  c.querySelectorAll("[data-is]").forEach((s) => (s.onchange = async () => { await sb.from("tasks").update({ status: s.value }).eq("id", s.dataset.is); showToast("Status updated"); }));
-  c.querySelectorAll("[data-ia]").forEach((s) => (s.onchange = async () => {
-    const id = s.dataset.ia, assignee = s.value, email = findEmailForName(assignee);
-    await sb.from("tasks").update({ assignee_name: assignee, assignee_email: email }).eq("id", id);
-    if (assignee) {
-      const t = state.tasks.find((x) => x.id === id);
-      await createNotification(assignee, email, "Task Assigned to You", t ? t.title : "", id, { ...(t || {}), assignee_name: assignee });
-    }
-    showToast("Assignee updated & notified!");
+  const getTargetIds = (id) => (selectedIds.has(id) && selectedIds.size > 1) ? Array.from(selectedIds) : [id];
+
+  c.querySelectorAll("[data-is]").forEach((s) => (s.onchange = async () => {
+    const ids = getTargetIds(s.dataset.is);
+    const { error } = await sb.from("tasks").update({ status: s.value }).in("id", ids);
+    if (error) return showToast("⚠️ " + error.message);
+    ids.forEach((id) => { const t = state.tasks.find((x) => x.id === id); if (t) t.status = s.value; });
+    showToast(ids.length > 1 ? `✅ Status updated for ${ids.length} selected tasks!` : "Status updated");
+    if (ids.length > 1) render();
   }));
-  c.querySelectorAll("input[data-id]").forEach((i) => (i.onchange = async () => { await sb.from("tasks").update({ due_date: i.value || null }).eq("id", i.dataset.id); showToast("Deadline updated"); }));
+
+  c.querySelectorAll("[data-ia]").forEach((s) => (s.onchange = async () => {
+    const ids = getTargetIds(s.dataset.ia);
+    const assignee = s.value, email = findEmailForName(assignee);
+    const { error } = await sb.from("tasks").update({ assignee_name: assignee, assignee_email: email }).in("id", ids);
+    if (error) return showToast("⚠️ " + error.message);
+    ids.forEach((id) => {
+      const t = state.tasks.find((x) => x.id === id);
+      if (t) { t.assignee_name = assignee; t.assignee_email = email; }
+    });
+    if (assignee) {
+      const firstT = state.tasks.find((x) => x.id === ids[0]);
+      const title = ids.length > 1 ? `${ids.length} Tasks Assigned to You` : "Task Assigned to You";
+      const body = ids.length > 1 ? `Assigned ${ids.length} tasks (e.g. ${firstT?.title || ""})` : (firstT ? firstT.title : "");
+      await createNotification(assignee, email, title, body, ids[0], { ...(firstT || {}), assignee_name: assignee });
+    }
+    showToast(ids.length > 1 ? `✅ Assigned ${ids.length} selected tasks → ${assignee || "Unassigned"}!` : "Assignee updated & notified!");
+    if (ids.length > 1) render();
+  }));
+
+  c.querySelectorAll("input[data-id]").forEach((i) => (i.onchange = async () => {
+    const ids = getTargetIds(i.dataset.id);
+    const due_date = i.value || null;
+    const due_at = i.value ? i.value + "T17:00:00" : null;
+    const { error } = await sb.from("tasks").update({ due_date, due_at }).in("id", ids);
+    if (error) return showToast("⚠️ " + error.message);
+    ids.forEach((id) => { const t = state.tasks.find((x) => x.id === id); if (t) { t.due_date = due_date; t.due_at = due_at; } });
+    showToast(ids.length > 1 ? `✅ Deadline updated for ${ids.length} selected tasks!` : "Deadline updated");
+    if (ids.length > 1) render();
+  }));
 }
 
 function openNew() {
